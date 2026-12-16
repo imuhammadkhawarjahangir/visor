@@ -4,19 +4,20 @@ Build brief for a coding agent. Read the whole document before writing code.
 
 ## 1. What this is
 
-Visor is a personal Android app that lets its owner control his phone by voice while riding a motorbike. He wears gloves and a helmet, has Bluetooth noise-cancelling headphones in, and the phone is locked in his pocket.
+Visor is a personal Android app that lets its owner control his phone by voice, hands-free, without taking it out. He has Bluetooth noise-cancelling headphones in, and the phone is locked in his pocket or bag.
 
-He says the wake word **"Friday"**, then a command. The assistant (called Friday) works out what he wants using the Claude API with tool calling, and the app carries it out: play music, skip a track, send a WhatsApp message, call someone, start navigation.
+He says the wake phrase **"Hey Friday"**, then a command. The assistant (called Friday) works out what he wants using the Claude API with tool calling, and the app carries it out: play music, skip a track, send a WhatsApp message, call someone, start navigation.
 
 - **App name:** Visor
-- **Assistant name and wake word:** Friday
+- **Assistant name:** Friday
+- **Wake phrase:** "Hey Friday"
 - **Audience:** one user, one phone, installed directly (not Play Store)
 - **Language:** English commands and replies
 
 ### Not in scope
 
 - Play Store release, multi-user accounts, a backend server, iOS
-- Any UI the rider needs to look at while moving. Voice is the interface; the screens are for setup and review.
+- Any UI the user needs to look at to give a command. Voice is the interface; the screens are for setup and review.
 
 ## 2. Decisions already made
 
@@ -26,7 +27,7 @@ Do not revisit these without asking.
 |---|---|
 | Language | Kotlin, native Android |
 | UI | Jetpack Compose, single activity |
-| Wake word | Picovoice Porcupine Android SDK, on-device, custom keyword "Friday" |
+| Wake word | Picovoice Porcupine Android SDK, on-device, custom wake phrase "Hey Friday" |
 | Speech to text | Android `SpeechRecognizer` (prefer on-device recogniser). Keep it behind an interface so Whisper can replace it later |
 | Brain | Claude Messages API with tool use, called directly from the phone |
 | Text to speech | Android `TextToSpeech` |
@@ -43,7 +44,7 @@ Headset mic
    │
    ▼
 ListeningService (foreground, type microphone)
-   │  Porcupine hears "Friday"
+   │  Porcupine hears "Hey Friday"
    ▼
 SpeechCapture ──► transcript
    │
@@ -98,14 +99,14 @@ Expose the current state as a `StateFlow` from `ListeningService`. The Home and 
 ### 4.2 Foreground service
 
 - `ListeningService` is a foreground service with `foregroundServiceType="microphone"`.
-- It must be started while the app is visible. The "Start riding" button on Setup and the Home screen do this. Android does not allow a microphone service to start from the background.
+- It must be started while the app is visible. The "Start listening" button on Setup and the Home screen do this. Android does not allow a microphone service to start from the background.
 - Persistent notification with two actions: Pause listening, Stop Friday.
-- Ask the user to exempt the app from battery optimisation, otherwise the system may kill the service mid-ride.
+- Ask the user to exempt the app from battery optimisation, otherwise the system may kill the service while it is in use.
 
 ### 4.3 Wake word
 
 - Porcupine runs continuously in the service on 16 kHz mono PCM.
-- The "Friday" keyword file is trained in the Picovoice Console and shipped in `assets/`. Porcupine also needs an access key. Treat it like the API key: entered in Setup or supplied through `local.properties`, never committed.
+- The "Hey Friday" keyword file is trained in the Picovoice Console as the full two-word phrase and shipped in `assets/`. A phrase triggers by accident less often than a single word. Porcupine also needs an access key. Treat it like the API key: entered in Setup or supplied through `local.properties`, never committed.
 - On detection: play a short earcon, stop Porcupine, start speech capture.
 
 ### 4.4 Speech capture
@@ -123,8 +124,8 @@ interface SpeechCapture {
 
 ### 4.5 Audio routing
 
-- Input must come from the Bluetooth headset mic. The phone mic is muffled in a pocket. Use `AudioManager.setCommunicationDevice` to select the headset while listening and clear it afterwards.
-- Opening the headset mic drops Bluetooth audio to call quality. Keep the mic open only while a session is active so music quality recovers between commands. This means Porcupine may need the headset mic permanently, which keeps audio in call quality for the whole ride. **Measure both options on the real device early** (see Risks).
+- Input comes from the Bluetooth headset mic, for the wake phrase as well as the command. The phone mic is muffled in a pocket. Select the headset with `AudioManager.setCommunicationDevice` when the service starts listening, and clear it when listening is paused or stopped.
+- Decided: the headset mic stays open for as long as Friday is listening, so the wake phrase is heard reliably. The owner accepts the trade-off: while a Bluetooth headset's mic is open, the headset plays all audio at call quality, so music sounds flatter than usual. If that turns out to matter, the fallback is to listen for the wake phrase on the phone mic and open the headset mic only for the command.
 - Request transient audio focus with ducking while Friday listens and speaks.
 
 ### 4.6 Speaking
@@ -157,7 +158,7 @@ interface SpeechCapture {
 
 ### 5.4 System prompt requirements
 
-- You are Friday, a voice assistant for a motorbike rider. He cannot see or touch the phone.
+- You are Friday, a hands-free voice assistant. The user cannot see or touch the phone.
 - Act through tools. Never claim to have done something without a successful tool result.
 - Replies are spoken aloud: one short sentence, no lists, no formatting.
 - If a contact or app is ambiguous, ask one short question instead of guessing.
@@ -166,19 +167,19 @@ interface SpeechCapture {
 
 ### 5.5 Tools
 
-Each tool has a JSON schema, a `requiresScreen` flag and a `confirmation` category.
+Each tool has a JSON schema, a `requiresScreen` value (no, yes, or fallback only), the permissions it needs from section 9, and a `confirmation` category.
 
 | Tool | Parameters | Needs unlocked screen | Confirmation |
 |---|---|---|---|
 | `media_control` | `action`: play, pause, next, previous | No | None |
 | `set_volume` | `level` 0–100 or `direction`: up, down | No | None |
-| `play_music` | `query`, optional `app` | Yes | Music and maps |
+| `play_music` | `query`, optional `app` | Fallback only | Music and maps |
 | `open_app` | `name` | Yes | None |
 | `navigate_to` | `destination` | Yes | Music and maps |
 | `place_call` | `contact` | No | Calls |
 | `send_sms` | `contact`, `text` | No | Messages |
 | `send_whatsapp` | `contact`, `text` | Yes | Messages |
-| `reply_to_notification` | `text` | No | Messages |
+| `reply_to_notification` | `text`, optional `contact` | No | Messages |
 | `read_notifications` | optional `app` | No | None |
 | `read_screen` | none | Yes | None |
 | `tap` | `target` (visible text or description) | Yes | None |
@@ -191,6 +192,9 @@ Notes:
 - `read_screen`, `tap` and `type_text` are the general fallback for anything without a dedicated tool. `read_screen` returns a compact text outline of the accessibility tree (role, text, clickable), capped in size.
 - `tap` must refuse to press buttons whose label matches send, pay, buy, delete or confirm unless the current command already passed the confirmation gate. This stops the model from sending a message through generic taps and skipping confirmation.
 - Tools never receive the lock PIN. Unlocking is not a tool. `ToolExecutor` does it automatically (section 7).
+- `play_music` tries the locked-safe path first: `playFromSearch` on the music app's media session. The app is the one named in the command, else the memory default for "music", else the most recently active media session. If that app has no active session, connect to its media browser service, if it has one, to get a session. Only when both fail does it fall back to the screen (open the app and drive its search), and `ToolExecutor` then applies the unlock rule in section 7.3 exactly as for a `requiresScreen` tool.
+- `reply_to_notification` replies through the reply action of a message notification. With `contact`, it uses the newest notification from that sender or conversation. Without it, it uses the newest one only if a single conversation has replyable notifications. If several do, it returns `ambiguous` with their sender names and Friday asks which one. If nothing matches, it returns `no_matching_notification` and the model can use `send_whatsapp` or `send_sms` instead.
+- If a permission a tool needs is missing, `ToolExecutor` returns `permission_missing` with the name of its Setup row, and Friday says, for example, "I need Calls and texts for that. You can turn it on in Visor setup."
 
 ### 5.6 Confirmation gate
 
@@ -208,6 +212,7 @@ Confirmation is enforced in app code, not left to the model.
 
 - **Media:** `MediaSessionManager.getActiveSessions` (requires the notification listener) and transport controls. Fall back to dispatching media key events.
 - **Volume:** `AudioManager`.
+- **Music by name:** `playFromSearch` through the music app's media session (see `play_music` in 5.5). The screen is only a fallback.
 - **Calls:** `ACTION_CALL` with `CALL_PHONE`. Resolve the contact through `READ_CONTACTS` plus memory aliases.
 - **SMS:** `SmsManager`.
 - **Message replies:** `VisorNotificationListener` keeps the latest messaging notifications and fires their `RemoteInput` reply action. This covers replying on WhatsApp without opening it.
@@ -230,7 +235,7 @@ Prefer intents and deep links, and use taps only for the last step:
 
 - **WhatsApp to a contact:** open `https://wa.me/<number>?text=<encoded>` so the chat opens with the text filled in, wait for the send button, tap it.
 - **Navigation:** `google.navigation:q=<destination>` starts guidance directly.
-- **Music by name:** try `MediaController.playFromSearch` on the default music app's session first. Fall back to opening the app and driving its search.
+- **Music by name, fallback:** when the media-session path in 6.1 fails, open the music app and drive its search.
 - **Open app:** launch intent from `PackageManager`.
 
 When any screen task finishes, turn the screen off again to avoid pocket touches.
@@ -283,7 +288,7 @@ Friday may operate through the lock screen **only while the one trusted Bluetoot
 
 ## Defaults
 - "music" = SoundCloud
-- "my riding playlist" = playlist "Night Run"
+- "my favourite playlist" = playlist "Night Run"
 - "home" = saved address, Maps
 ```
 
@@ -294,17 +299,17 @@ Friday may operate through the lock screen **only while the one trusted Bluetoot
 
 ## 9. Permissions and special access
 
-| Access | Why |
-|---|---|
-| `RECORD_AUDIO` | Wake word and commands |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Listening with the screen off |
-| `POST_NOTIFICATIONS` | Service notification |
-| `BLUETOOTH_CONNECT` | Trusted headset check |
-| `READ_CONTACTS`, `CALL_PHONE`, `SEND_SMS` | Calls and texts |
-| `INTERNET` | Claude API |
-| Accessibility service | Read and tap other apps, enter PIN, lock screen |
-| Notification listener | Media sessions, message replies |
-| Ignore battery optimisation | Keep the service alive |
+| Access | Why | Setup row |
+|---|---|---|
+| `RECORD_AUDIO` | Wake phrase and commands | Microphone |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Listening with the screen off | None, granted at install |
+| `POST_NOTIFICATIONS` | Service notification | Background service |
+| `BLUETOOTH_CONNECT` | Trusted headset check | Trusted headphones |
+| `READ_CONTACTS`, `CALL_PHONE`, `SEND_SMS` | Calls and texts | Calls and texts (one request) |
+| `INTERNET` | Claude API | None, granted at install |
+| Accessibility service | Read and tap other apps, enter PIN, lock screen | Accessibility |
+| Notification listener | Media sessions, message replies | Notification access |
+| Ignore battery optimisation | Keep the service alive | Battery limits |
 
 Sideloaded apps can be blocked from accessibility and notification access by Android's "restricted settings" protection. If the toggles are greyed out, Setup should explain how to allow restricted settings from the app's info page.
 
@@ -328,21 +333,21 @@ Seven screens are designed. Portrait, phone only, reference size 390 × 844. Eac
 | Font | Space Grotesk 400, 500, 600, 700 for everything |
 | Corner radius | 0 everywhere. No rounded corners, including toggles and avatars |
 
-Dark theme only. Eyebrow labels are 13sp, weight 600, uppercase, letter spacing 0.14em. Titles 36–44sp weight 700. Body 15–16sp. Primary actions are 64–88dp tall for gloved hands; nothing interactive is under 44dp.
+Dark theme only. Eyebrow labels are 13sp, weight 600, uppercase, letter spacing 0.14em. Titles 36–44sp weight 700. Body 15–16sp. Primary actions are 64–88dp tall so they are easy to hit without looking closely; nothing interactive is under 44dp.
 
 ### 10.2 Screen list
 
-1. **Setup.** Title "Set up Friday". Five rows, each with a status or an Allow/Add button: Microphone, Background service, Accessibility, Battery limits, Claude API key. Progress bar ("2 of 5 done"). Primary button "Start riding" starts the service and opens Home.
-2. **Home, standing by.** App name, "Headset connected" chip, large mic mark, "Standing by", headline "Say “Friday”", one line of reassurance that nothing leaves the phone until the wake word. Button "Pause listening". Bottom nav: Home, Activity, Settings.
+1. **Setup.** Title "Set up Friday". One row per Setup row in section 9, plus the keys, each with a status or an Allow/Add button, in this order: Microphone, Background service, Calls and texts, Notification access, Accessibility, Battery limits, Trusted headphones, Claude API key, Picovoice key (only when it is not supplied at build time). The rows scroll between a fixed header and a fixed footer. Progress bar ("2 of 9 done"). Primary button "Start listening" starts the service and opens Home. It is enabled once the rows Friday cannot work without are done: Microphone, Background service, Claude API key, Picovoice key. The rest can be finished later; a command that needs one gets the `permission_missing` answer from 5.5. The design shows the first five rows only.
+2. **Home, standing by.** App name, "Headset connected" chip, large mic mark, "Standing by", headline "Say “Hey Friday”", one line of reassurance that nothing leaves the phone until the wake phrase. Button "Pause listening". Bottom nav: Home, Activity, Settings.
 3. **Listening.** "Listening" chip, "Wake word heard", headline "Go ahead", live level bars, a card showing the transcript so far. Large "Cancel" button and the hint "or say Never mind".
 4. **Confirm message.** "Reading it back" chip, headline "Send this?", a card with recipient, channel and message text. "Send" (88dp, accent, "or say Yes") and "Cancel" (72dp, "or say No"). Footer: "Nothing sends without your yes."
 5. **Activity.** List of today's commands, newest last: time, status (Done, Sent, Cancelled), what was heard, what Friday did. Backed by the Room log.
-6. **Settings.** Groups: Voice (wake word, where Friday talks back), Ask me before (Sending messages on, Making calls on, Music and maps off), Brain (AI model, API key, Memory). Danger button "Stop Friday completely" stops the service.
-7. **Memory.** Back link to Settings. Entries grouped under People and Defaults, each with the spoken phrase, its meaning and a forget button. Hint "Say Friday, remember… to add one by voice" and an "Add a memory" button.
+6. **Settings.** Groups: Voice (wake phrase, where Friday talks back), Ask me before (Sending messages on, Making calls on, Music and maps off), Brain (AI model, API key, Memory). Danger button "Stop Friday completely" stops the service.
+7. **Memory.** Back link to Settings. Entries grouped under People and Defaults, each with the spoken phrase, its meaning and a forget button. Hint "Say “Hey Friday, remember…” to add one by voice" and an "Add a memory" button.
 
 ### 10.3 Not yet designed, build in the same style
 
-- **Setup:** two more rows. "Helmet headphones" opens a picker of bonded Bluetooth devices. "Picovoice key" if it is not supplied at build time.
+- **Setup:** the four rows missing from the design (Calls and texts, Notification access, Trusted headphones, Picovoice key) and the scrolling row list. "Trusted headphones" asks for Nearby devices first, then opens a picker of bonded Bluetooth devices.
 - **Settings:** a "Lock screen" group with Trusted headphones (shows the chosen device), Unlock for tasks (toggle), Phone PIN (set, change, test unlock).
 - **Home states:** Thinking ("Working on it"), Error ("Didn't catch that"), Paused, and "Unlock once to start Friday" after a reboot.
 
@@ -363,7 +368,7 @@ Each milestone must run on a real phone before the next starts.
 
 1. **Skeleton.** Project, theme and tokens, the seven screens with fake data, navigation.
 2. **Wake word.** Foreground service, Porcupine, state flow, Home and Listening screens live. Test with the screen off and the phone in a pocket.
-3. **Speech and agent.** Speech capture, Claude client, agent loop, TTS. One tool: `media_control`. End to end: "Friday, next track".
+3. **Speech and agent.** Speech capture, Claude client, agent loop, TTS. One tool: `media_control`. End to end: "Hey Friday, next track".
 4. **Locked-safe tools.** Volume, calls, SMS, notification replies, confirmation gate, activity log.
 5. **Memory.** File store, `remember` and `forget`, Memory screen, system prompt injection.
 6. **Screen control.** Accessibility service, `ScreenDriver`, `send_whatsapp`, `navigate_to`, `play_music`, `open_app`, generic `read_screen`, `tap`, `type_text`.
@@ -372,11 +377,11 @@ Each milestone must run on a real phone before the next starts.
 
 ### Acceptance checks
 
-- Phone locked in a pocket, headset on: "Friday, pause" pauses music within about 2 seconds of finishing the phrase.
-- "Friday, message Sam on WhatsApp I'm running ten minutes late" reads the message back, sends only after "yes", and the phone is locked again afterwards.
+- Phone locked in a pocket, headset on: "Hey Friday, pause" pauses music within about 2 seconds of finishing the phrase.
+- "Hey Friday, message Sam on WhatsApp I'm running ten minutes late" reads the message back, sends only after "yes", and the phone is locked again afterwards.
 - The same command with the trusted headset disconnected answers "I can't do that with the phone locked" and the phone stays locked.
 - Saying "no" or staying silent at a confirmation sends nothing, and Activity shows Cancelled.
-- "Friday, remember that my riding playlist is called Night Run" adds a line to Memory, and the next "play my riding playlist" uses it.
+- "Hey Friday, remember that my favourite playlist is called Night Run" adds a line to Memory, and the next "play my favourite playlist" uses it.
 - Turning the headset off locks the phone.
 - The PIN and API key never appear in Logcat, the activity log, the memory file or a request body.
 
@@ -384,10 +389,10 @@ Each milestone must run on a real phone before the next starts.
 
 Check these on the target phone before building on top of them.
 
-1. **Headset mic with the wake word.** Whether Porcupine can listen on the Bluetooth mic all ride without ruining music quality, and whether `SpeechRecognizer` accepts audio from the headset. If not, capture audio yourself and send it to a speech API.
+1. **Headset mic input.** Confirm that Porcupine and `SpeechRecognizer` both receive audio from the Bluetooth headset mic, with the screen off. If `SpeechRecognizer` will not take headset audio, capture audio yourself and send it to a speech API.
 2. **Starting activities from the background.** Opening WhatsApp or Maps from a service is restricted on recent Android. An enabled accessibility service is expected to be exempt. Confirm it.
 3. **PIN entry by accessibility.** Confirm the keypad nodes are visible and clickable on this manufacturer's lock screen.
-4. **Service survival.** Confirm the listening service lasts a 2 hour ride with the screen off on this manufacturer's battery manager.
+4. **Service survival.** Confirm the listening service lasts a 2 hour session with the screen off on this manufacturer's battery manager.
 5. **Round-trip latency.** Measure wake word to action. Target under 3 seconds for simple commands. If simple media commands are too slow, match them locally with a small phrase list and skip the API.
 
 ## 14. Working rules for the agent
