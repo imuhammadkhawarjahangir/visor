@@ -4,6 +4,14 @@ All notable changes to Visor are recorded in this file. The format follows [Keep
 
 Every pull request merged into `main` is published as a new release, and the release workflow adds its section to this file. Entries come from the `## Changelog` section of the pull request description, or from the pull request title if there is none. Don't edit this file by hand.
 
+## [0.3.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.3.0) - 2026-12-17
+
+### Added
+
+- The app's screens: setup, home, listening, confirm, activity, settings and memory, in the Visor design with Space Grotesk.
+- Navigation between Home, Activity and Settings, with Memory reached from Settings.
+- A demo command on the Home screen that walks through listening, confirming and sending, until the real voice service arrives.
+
 ## [0.2.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.2.0) - 2026-12-17
 
 ### Added
