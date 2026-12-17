@@ -51,10 +51,10 @@ adb shell am start -W -n ashborne.visor/.MainActivity
 ## CI and releases
 
 - **`main` is protected** by the "Protect main" repository ruleset: changes need a pull request, the "Build & test" check must pass, and force-pushes and deletion are blocked. Only deploy keys can bypass it, and the only deploy key belongs to the release workflow.
-- **`.github/workflows/build.yml`** runs lint, unit tests and a debug build on every pull request and every push to `main`. Its job, "Build & test", is the required check. It uploads the debug APK as an artifact.
+- **`.github/workflows/build.yml`** runs lint, unit tests and a debug build on pull requests only, and a newer push to a pull request cancels its older run. Its job, "Build & test", is the required check. It uploads the debug APK as an artifact. Pushes to `main` don't run it: `release.yml` lints, tests and builds the merge commit. `setup-gradle` only saves the Gradle cache from `main`, so the release job is what keeps that cache fresh; pull request runs only restore it.
 - **`.github/workflows/release.yml`** runs on every push to `main`. It releases only when the pushed commit is a pull request's merge commit, which it looks up through the GitHub API (`commits/{sha}/pulls`, matching `merge_commit_sha`). The workflow's own changelog commit (committer `github-actions[bot]`, subject "Update changelog for v…") releases nothing. For any other push the lookup is retried for about a minute, and if no pull request turns up the run fails, so a merge is never skipped without anyone noticing. Use "Re-run failed jobs" once GitHub has linked the commit. A run also fails if an earlier merge since the latest tag still has no release, or if the latest tag isn't an ancestor of the commit being released, so versions always follow merge order. Re-run the earlier failed runs first, then the blocked one. Until the first tag exists, the check counts from `RELEASE_BASELINE` in `release.yml` (4f3e7d9, the last commit before releases worked). Merges into other branches don't release. Release runs queue one after another (`queue: max`), so merges made close together each get their own release. The steps:
   1. The `prepare` job picks the next version from the latest `vX.Y.Z` tag. The first release is 0.1.0; an `ft/` or `feature/` branch raises the minor version, and any other branch raises the patch. versionCode is major × 1,000,000 + minor × 1,000 + patch. For a new major version, push the tag (for example `v1.0.0`) by hand, and later releases count from it.
-  2. Run the unit tests and build a signed APK from the merge commit.
+  2. Run lint and the unit tests, and build a signed APK, from the merge commit.
   3. `gh release create --target <merge commit>` creates the tag and publishes "Visor vX.Y.Z" with `visor-vX.Y.Z.apk` attached.
   4. Add the version's section to `CHANGELOG.md` and push that commit to `main` with the deploy key.
 
@@ -64,7 +64,9 @@ adb shell am start -W -n ashborne.visor/.MainActivity
   - A changelog section that's already there is left alone.
   - A tag that points at a different commit stops the run with an error.
 
-  After a failure, use "Re-run failed jobs".
+  After a failure, use "Re-run failed jobs". A failed build uploads its lint and test reports as `reports-<sha>`.
+
+  If a merge commit can never pass the build (for example, two pull requests that each passed alone fail lint together), re-running won't help, and the merge-order check blocks every later release. Fix it in a new pull request, and mention the broken one in its changelog. Then tag the broken merge commit by hand with the version its failed run announced (`git tag vX.Y.Z <sha>`, then `git push origin vX.Y.Z`). That version gets no release, and the fix releases the next one. If the fix merged before the tag was pushed, re-run the fix's failed Release run.
 - **Release notes** come from a `## Changelog` section in the pull request description (bullets, optionally grouped under `### Added`, `### Changed` or `### Fixed`), and fall back to the PR title. Without headings, the category follows the branch type. Pull requests never edit `CHANGELOG.md`.
 - **Repository secrets:** `VISOR_KEYSTORE_BASE64`, `VISOR_KEYSTORE_PASSWORD`, `VISOR_KEY_ALIAS` and `VISOR_KEY_PASSWORD` hold the release signing key; `VISOR_DEPLOY_KEY` holds the deploy key's private half.
 - `release.yml` runs with secrets, so it builds only commits already on `main`. Read pull request titles, descriptions and branch names from the API's JSON inside scripts, never inline them in `run:`. Don't switch it to `pull_request_target`: GitHub blocks that trigger by default on public repositories (enforced since 2 December 2026).
