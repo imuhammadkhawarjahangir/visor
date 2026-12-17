@@ -53,6 +53,18 @@ Every device controller sits behind an interface with a fake. Unit tests cover t
 
 ## Working rules
 
-Follow `CONTRIBUTING.md` for the PR workflow, review rounds, commits, comments and the changelog. In particular:
+The owner's workflow for Claude in this repository. `CONTRIBUTING.md` is the general guide for outside contributors.
+
+- **Before coding:** read the code and spec sections the task touches to find everything it could affect. Post the plan in chat, then create the branch, then code. Plan approval isn't required.
+- **One task per PR.** Note unrelated problems you find and handle them in the next PR. Related items in one area can share a PR.
+- **Stacked branches:** the first PR branches from `main`. Each later PR branches from the previous PR's branch and targets it as its base.
+- **PR lifecycle:** open as a draft, add the description, then mark it ready for review. It never goes back to draft.
+- **Automated review:** every push queues a new review, which posts as PR comments. Editing the description doesn't queue one.
+- **Review rounds:**
+  - Check each finding against the code before fixing it, and write the fix yourself.
+  - Push all of a round's fixes as one commit. If the description needs a change, edit it before pushing.
+  - Never reply to the review on GitHub. The code is the answer.
+  - The PR is ready at 0 open issues and 0 new findings. The owner merges.
 - No AI attribution in commit messages or PR descriptions.
-- Check each automated-review finding against the code before fixing it. Push one commit per review round, and never reply to the review on GitHub.
+- Keep comments to a minimum. A comment explains what the code does, never intent or history.
+- Every PR adds an entry under `[Unreleased]` in `CHANGELOG.md`.

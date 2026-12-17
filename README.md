@@ -2,7 +2,7 @@
 
 Personal Android voice assistant. Say "Hey Friday", then a command. The full brief is in [docs/Visor-Technical-Spec.md](docs/Visor-Technical-Spec.md) and the screen designs are in [docs/Visor app screens.html](docs/Visor%20app%20screens.html).
 
-The workflow for changes is in [CONTRIBUTING.md](CONTRIBUTING.md), and released and upcoming changes are in [CHANGELOG.md](CHANGELOG.md).
+To report a bug or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). Released and upcoming changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Project layout
 

@@ -1,42 +1,44 @@
 # Contributing to Visor
 
-Visor is a personal project with one owner. These rules apply to every change, whether a person or an AI agent makes it. Build steps are in the [README](README.md), and the design brief is in [docs/Visor-Technical-Spec.md](docs/Visor-Technical-Spec.md).
+Thanks for your interest in Visor. It's a personal Android voice assistant built around one owner's phone and headset, so its scope is deliberately narrow. Bug reports and ideas are welcome. Before starting a larger change, please open an issue to discuss it, so your time isn't spent on something that doesn't fit the project.
 
-## Before coding
+## Reporting bugs
 
-1. Read the code and the spec sections the change touches, and work out everything it could affect: callers, interfaces and their fakes, tests, dependency wiring, the manifest and permissions, the Gradle config and resources.
-2. Plan the change: which files change, the approach, and which tests to add.
-3. Create the branch, then write the code.
+Open an issue and include:
 
-Changes to spec section 2 (fixed decisions) or section 7 (lock screen and trusted headphones) need the owner's approval first.
+- your phone model and Android version, and the Visor version (shown on Visor's app info page in Android Settings);
+- the steps to reproduce, what you expected, and what happened instead;
+- relevant Logcat output, if you have it.
+
+**Never paste API keys, the Picovoice access key, your phone PIN or personal messages** into an issue, a log or a screenshot.
+
+## Suggesting features
+
+Open an issue that describes the problem you want solved, not only the solution. The design brief in [docs/Visor-Technical-Spec.md](docs/Visor-Technical-Spec.md) lists what's in and out of scope. Changes to its fixed decisions (section 2) or to the lock-screen rules (section 7) need the owner's agreement before any code is written.
+
+## Development setup
+
+Build and run instructions are in the [README](README.md). Keys belong in `local.properties` or are entered in the app's Setup screen. Never commit them.
+
+## Making changes
+
+1. Fork the repository and create a branch from `main` with a short, descriptive name (for example `fix/confirmation-timeout`).
+2. Keep each pull request to one change. Unrelated fixes go in their own pull requests.
+3. Follow the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html). The project uses `kotlin.code.style=official`.
+4. Keep device-specific code (media, calls, accessibility, lock screen) behind interfaces so it can be replaced with fakes in unit tests, and add or update tests for the logic you change.
+5. Add new library versions to `gradle/libs.versions.toml`. The Android Gradle Plugin, Gradle and Kotlin versions are pinned to a combination that is known to work together; see `CLAUDE.md` before changing them.
+6. Add an entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+
+## Commit messages
+
+Write a short subject line in the imperative mood ("Add trusted headset picker"), then a blank line, then a body that explains what changed and why if it isn't obvious.
 
 ## Pull requests
 
-- **One task per PR.** If you spot an unrelated problem while working, note it and fix it in a later PR. Related small items in one area, for example several speech-to-text issues, can share a PR.
-- **Branches are stacked.** The first PR branches from `main`. Each later PR branches from the previous PR's branch and targets that branch as its base. Branch names use a type prefix: `feat/`, `fix/`, `chore/`, `docs/`.
-- **Lifecycle:** open the PR as a draft, add the description, then mark it ready for review. Once it's ready it never goes back to draft.
-- **Automated review:** every push to a ready PR queues a new review, which posts its findings as PR comments. Editing the description doesn't queue a review.
-- **Review rounds:**
-  - Check each finding against the code before acting on it, and write your own fix for the ones that are real.
-  - Push all fixes for a round as a single commit.
-  - If a fix also changes the PR description, update the description before pushing.
-  - Don't reply to findings in PR comments or in the description. The code change is the answer.
-- **Done:** a PR is ready to merge when there are 0 open issues and 0 new findings. The owner merges.
+Before opening a pull request, make sure this passes:
 
-## Commits
+```bash
+./gradlew assembleDebug lintDebug testDebugUnitTest
+```
 
-- Write the subject line in the imperative ("Add trusted headset picker"). Use the body to list what changed.
-- Don't add AI attribution lines (`Co-Authored-By`, generated-by footers) to commits or PR descriptions.
-
-## Code
-
-- Kotlin official code style (`kotlin.code.style=official`).
-- Keep comments to a minimum. A comment explains what the code does, never intent, history, or a reply to a review.
-- Put each device controller behind an interface so tests can use a fake. Unit test the agent loop, tool registry, confirmation gate, memory store and lock rule.
-- Add a library in the PR that first uses it, with its version in `gradle/libs.versions.toml`. Check versions and APIs against current documentation, and respect the pinned AGP, Gradle and Kotlin versions explained in `CLAUDE.md`.
-- Never commit secrets. API keys and the Picovoice key come from the Setup screen or `local.properties`. The lock PIN never leaves the device's Keystore-encrypted storage.
-- Visor is a general hands-free assistant. Keep code, copy and examples free of motorbike or rider framing.
-
-## Changelog
-
-Every PR adds a short entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the matching section (Added, Changed, Fixed, Removed).
+In the pull request description, explain what the change does and why, link the related issue, and say how you tested it, including the phone and Android version if you ran it on a device. The owner reviews every pull request and may ask for changes before merging.
