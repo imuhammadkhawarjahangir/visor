@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val releaseKeystoreFile = providers.environmentVariable("VISOR_KEYSTORE_FILE")
+
 android {
     namespace = "ashborne.visor"
     compileSdk {
@@ -19,8 +21,25 @@ android {
         targetSdk {
             version = release(37)
         }
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("visor.versionCode").map(String::toInt).getOrElse(1)
+        versionName = providers.gradleProperty("visor.versionName").getOrElse("0.0.0-dev")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = releaseKeystoreFile.map { file(it) }.orNull
+            storePassword = providers.environmentVariable("VISOR_KEYSTORE_PASSWORD").orNull
+            keyAlias = providers.environmentVariable("VISOR_KEY_ALIAS").orNull
+            keyPassword = providers.environmentVariable("VISOR_KEY_PASSWORD").orNull
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            if (releaseKeystoreFile.isPresent) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     compileOptions {

@@ -22,12 +22,12 @@ Build and run instructions are in the [README](README.md). Keys belong in `local
 
 ## Making changes
 
-1. Fork the repository and create a branch from `main` with a short, descriptive name (for example `fix/confirmation-timeout`).
+1. Fork the repository and create a branch from `main` with a short, descriptive name and a type prefix, for example `fix/confirmation-timeout`. The prefix sets the release version: `ft/` or `feature/` gives a new minor version, and every other prefix (`fix/`, `hf/`, `refactor/`, `docs/`, `chore/`) gives a patch version.
 2. Keep each pull request to one change. Unrelated fixes go in their own pull requests.
 3. Follow the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html). The project uses `kotlin.code.style=official`.
 4. Keep device-specific code (media, calls, accessibility, lock screen) behind interfaces so it can be replaced with fakes in unit tests, and add or update tests for the logic you change.
 5. Add new library versions to `gradle/libs.versions.toml`. The Android Gradle Plugin, Gradle and Kotlin versions are pinned to a combination that is known to work together; see `CLAUDE.md` before changing them.
-6. Add an entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+6. Don't edit [CHANGELOG.md](CHANGELOG.md). Instead, add a `## Changelog` section to your pull request description, with a bullet list of the user-visible changes. You can group the bullets under `### Added`, `### Changed` or `### Fixed`. When the pull request is merged into `main`, a release is published and the bullets are added to the changelog.
 
 ## Commit messages
 
@@ -41,4 +41,6 @@ Before opening a pull request, make sure this passes:
 ./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
 
-In the pull request description, explain what the change does and why, link the related issue, and say how you tested it, including the phone and Android version if you ran it on a device. The owner reviews every pull request and may ask for changes before merging.
+The "Build & test" check runs the same steps on every pull request, and it must pass before anything can be merged into `main`. It also uploads a debug APK you can install to try the change.
+
+In the pull request description, explain what the change does and why, link the related issue, say how you tested it (including the phone and Android version if you ran it on a device), and include the `## Changelog` section. The owner reviews every pull request and may ask for changes before merging.
