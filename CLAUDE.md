@@ -40,7 +40,7 @@ adb shell am start -W -n ashborne.visor/.MainActivity
 
 ## Architecture (spec sections 3 to 8)
 
-One `:app` module, package `ashborne.visor`, with packages by responsibility (see the README). Libraries are added by the PR that first uses them. The planned stack is Hilt, coroutines and Flow, OkHttp with kotlinx.serialization, Room, DataStore, and Keystore-encrypted secrets.
+One `:app` module, package `ashborne.visor`, with packages by responsibility (see the README). So far only Compose is set up. The planned stack is Hilt, coroutines and Flow, OkHttp with kotlinx.serialization, Room, DataStore, and Keystore-encrypted secrets.
 
 The flow of one command: `ListeningService` (a foreground service of type microphone) runs the Porcupine wake phrase on the headset mic, then `SpeechCapture` turns speech into a transcript. `AgentLoop` sends that to the Claude Messages API with tool definitions, for at most 8 tool rounds. `ToolExecutor` runs each `tool_use` through the device controllers, and `TextToSpeech` speaks the final text. The service exposes its session state as a `StateFlow`, and the UI renders from it.
 
@@ -51,27 +51,13 @@ Safety rules are enforced in app code, never left to the model:
 
 Every device controller sits behind an interface with a fake. Unit tests cover the agent loop, tool registry, confirmation gate, memory store and lock rule.
 
-## Working rules
+## Branch names
 
-The owner's workflow for Claude in this repository. `CONTRIBUTING.md` is the general guide for outside contributors.
+`<type>/<branch-name>`, where the name is short and in kebab-case. Where two prefixes are listed, use the first.
 
-- **Before coding:** read the code and spec sections the task touches to find everything it could affect. Post the plan in chat, then create the branch, then code. Plan approval isn't required.
-- **One task per PR.** Note unrelated problems you find and handle them in the next PR. Related items in one area can share a PR.
-- **Stacked branches:** the first PR branches from `main`. Each later PR branches from the previous PR's branch and targets it as its base.
-- **Branch names:** `<type>/<branch-name>`, where the name is short and in kebab-case. Where two prefixes are listed, use the first.
-  - `fix/` (or `bugfix/`): normal bug fixes that follow the standard development and release cycle.
-  - `ft/` (or `feature/`): new features or enhancements.
-  - `hf/` (or `hotfix/`): critical, emergency production fixes that bypass the standard release cycle to patch live code directly.
-  - `refactor/`: restructuring code without changing external behaviour or fixing a bug.
-  - `docs/`: documentation changes only.
-  - `chore/`: maintenance tasks, dependency updates and build configuration changes.
-- **PR lifecycle:** open as a draft, add the description, then mark it ready for review. It never goes back to draft.
-- **Automated review:** every push queues a new review, which posts as PR comments. Editing the description doesn't queue one.
-- **Review rounds:**
-  - Check each finding against the code before fixing it, and write the fix yourself.
-  - Push all of a round's fixes as one commit. If the description needs a change, edit it before pushing.
-  - Never reply to the review on GitHub. The code is the answer.
-  - The PR is ready at 0 open issues and 0 new findings. The owner merges.
-- No AI attribution in commit messages or PR descriptions.
-- Keep comments to a minimum. A comment explains what the code does, never intent or history.
-- Every PR adds an entry under `[Unreleased]` in `CHANGELOG.md`.
+- `fix/` (or `bugfix/`): normal bug fixes that follow the standard development and release cycle.
+- `ft/` (or `feature/`): new features or enhancements.
+- `hf/` (or `hotfix/`): critical, emergency production fixes that bypass the standard release cycle to patch live code directly.
+- `refactor/`: restructuring code without changing external behaviour or fixing a bug.
+- `docs/`: documentation changes only.
+- `chore/`: maintenance tasks, dependency updates and build configuration changes.
