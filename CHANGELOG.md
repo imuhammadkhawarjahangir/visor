@@ -4,6 +4,13 @@ All notable changes to Visor are recorded in this file. The format follows [Keep
 
 Every pull request merged into `main` is published as a new release, and the release workflow adds its section to this file. Entries come from the `## Changelog` section of the pull request description, or from the pull request title if there is none. Don't edit this file by hand.
 
+## [0.1.1](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.1.1) - 2026-12-17
+
+### Changed
+
+- The Build & Test check runs on pull requests only. Merges into `main` are linted, tested and built by the release workflow, which also keeps the Gradle cache fresh.
+- A failed release build uploads its lint and test reports, and each release run announces the version it picks.
+
 ## [0.1.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.1.0) - 2026-12-17
 
 This first release also covers #1 (Set up Android project structure), whose own release didn't run.
