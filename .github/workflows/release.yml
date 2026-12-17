@@ -177,8 +177,6 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-disabled: true
 
       - name: Decode signing keystore
         env:
@@ -195,7 +193,7 @@ jobs:
           done
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
 
-      - name: Test and build
+      - name: Lint, test and build
         env:
           VISOR_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
           VISOR_KEYSTORE_PASSWORD: ${{ secrets.VISOR_KEYSTORE_PASSWORD }}
@@ -203,7 +201,7 @@ jobs:
           VISOR_KEY_PASSWORD: ${{ secrets.VISOR_KEY_PASSWORD }}
           VERSION_NAME: ${{ needs.prepare.outputs.version }}
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
-        run: ./gradlew testDebugUnitTest assembleRelease -Pvisor.versionName="$VERSION_NAME" -Pvisor.versionCode="$VERSION_CODE"
+        run: ./gradlew lintDebug testDebugUnitTest assembleRelease -Pvisor.versionName="$VERSION_NAME" -Pvisor.versionCode="$VERSION_CODE"
 
       - name: Rename APK
         env:
