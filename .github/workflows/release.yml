@@ -80,6 +80,7 @@ jobs:
           REPO: ${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
           BEFORE_SHA: ${{ github.event.before }}
+          RELEASE_BASELINE: 4f3e7d912dd9eb60c22fc41f6f69d0f68818b858
           OUT_DIR: ${{ runner.temp }}/release
         run: |
           PR_NUMBER=$(jq -r '.number' "$PR_FILE")
@@ -89,11 +90,16 @@ jobs:
 
           existing=$(git tag --points-at "$MERGE_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
           latest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-          if [[ -z "$existing" && -n "$latest" ]]; then
-            pending=$(git log --first-parent --format='%H%x09%ce%x09%s' "$latest..$BEFORE_SHA" \
+          if [[ -z "$existing" ]]; then
+            if [[ -n "$latest" ]] && ! git merge-base --is-ancestor "$latest" "$MERGE_SHA"; then
+              echo "::error::$latest is not an ancestor of $MERGE_SHA, so this commit is older than the latest release. Versions must follow merge order."
+              exit 1
+            fi
+            released="${latest:-$RELEASE_BASELINE}"
+            pending=$(git log --first-parent --format='%H%x09%ce%x09%s' "$released..$BEFORE_SHA" \
               | awk -F '\t' '!($2 == "41898282+github-actions[bot]@users.noreply.github.com" && index($3, "Update changelog for v") == 1) { print $1 }')
             if [[ -n "$pending" ]]; then
-              echo "::error::Commits merged after $latest have no release yet: $(echo $pending). Re-run their Release runs first, in merge order, then re-run this one."
+              echo "::error::Commits merged after $released have no release yet: $(echo $pending). Re-run their Release runs first, in merge order, then re-run this one."
               exit 1
             fi
           fi
