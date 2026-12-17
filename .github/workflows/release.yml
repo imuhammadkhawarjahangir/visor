@@ -54,12 +54,16 @@ jobs:
             exit 0
           fi
           for attempt in 1 2 3 4 5 6; do
-            gh api "repos/$REPO/commits/$MERGE_SHA/pulls" \
+            if gh api "repos/$REPO/commits/$MERGE_SHA/pulls" \
               --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$MERGE_SHA\")] | first // empty" \
-              > "$PR_FILE"
-            if [[ -s "$PR_FILE" ]]; then
-              echo "found=true" >> "$GITHUB_OUTPUT"
-              exit 0
+              > "$PR_FILE" 2> "$RUNNER_TEMP/lookup-error.txt"; then
+              if [[ -s "$PR_FILE" ]]; then
+                echo "found=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            else
+              : > "$PR_FILE"
+              echo "::warning::Pull request lookup failed on attempt $attempt: $(head -c 300 "$RUNNER_TEMP/lookup-error.txt")"
             fi
             if (( attempt < 6 )); then
               sleep 10
@@ -75,6 +79,7 @@ jobs:
           PR_FILE: ${{ runner.temp }}/pull-request.json
           REPO: ${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
           OUT_DIR: ${{ runner.temp }}/release
         run: |
           PR_NUMBER=$(jq -r '.number' "$PR_FILE")
@@ -84,6 +89,14 @@ jobs:
 
           existing=$(git tag --points-at "$MERGE_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
           latest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [[ -z "$existing" && -n "$latest" ]]; then
+            pending=$(git log --first-parent --format='%H%x09%ce%x09%s' "$latest..$BEFORE_SHA" \
+              | awk -F '\t' '!($2 == "41898282+github-actions[bot]@users.noreply.github.com" && index($3, "Update changelog for v") == 1) { print $1 }')
+            if [[ -n "$pending" ]]; then
+              echo "::error::Commits merged after $latest have no release yet: $(echo $pending). Re-run their Release runs first, in merge order, then re-run this one."
+              exit 1
+            fi
+          fi
           if [[ -n "$existing" ]]; then
             IFS=. read -r major minor patch <<< "${existing#v}"
           elif [[ -z "$latest" ]]; then
