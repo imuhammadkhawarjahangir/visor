@@ -58,6 +58,13 @@ The owner's workflow for Claude in this repository. `CONTRIBUTING.md` is the gen
 - **Before coding:** read the code and spec sections the task touches to find everything it could affect. Post the plan in chat, then create the branch, then code. Plan approval isn't required.
 - **One task per PR.** Note unrelated problems you find and handle them in the next PR. Related items in one area can share a PR.
 - **Stacked branches:** the first PR branches from `main`. Each later PR branches from the previous PR's branch and targets it as its base.
+- **Branch names:** `<type>/<branch-name>`, where the name is short and in kebab-case. Where two prefixes are listed, use the first.
+  - `fix/` (or `bugfix/`): normal bug fixes that follow the standard development and release cycle.
+  - `ft/` (or `feature/`): new features or enhancements.
+  - `hf/` (or `hotfix/`): critical, emergency production fixes that bypass the standard release cycle to patch live code directly.
+  - `refactor/`: restructuring code without changing external behaviour or fixing a bug.
+  - `docs/`: documentation changes only.
+  - `chore/`: maintenance tasks, dependency updates and build configuration changes.
 - **PR lifecycle:** open as a draft, add the description, then mark it ready for review. It never goes back to draft.
 - **Automated review:** every push queues a new review, which posts as PR comments. Editing the description doesn't queue one.
 - **Review rounds:**
