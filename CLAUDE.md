@@ -52,9 +52,9 @@ adb shell am start -W -n ashborne.visor/.MainActivity
 
 - **`main` is protected** by the "Protect main" repository ruleset: changes need a pull request, the "Build & test" check must pass, and force-pushes and deletion are blocked. Only deploy keys can bypass it, and the only deploy key belongs to the release workflow.
 - **`.github/workflows/build.yml`** runs lint, unit tests and a debug build on every pull request and every push to `main`. Its job, "Build & test", is the required check. It uploads the debug APK as an artifact.
-- **`.github/workflows/release.yml`** runs when a pull request is merged into `main`. Merges into other branches don't release. Release runs queue one after another (`queue: max`), so merges made close together each get their own release. The steps:
+- **`.github/workflows/release.yml`** runs on every push to `main`. It releases only when the pushed commit is a pull request's merge commit, which it looks up through the GitHub API (`commits/{sha}/pulls`, matching `merge_commit_sha`). Any other push, such as the workflow's own changelog commit, releases nothing. Merges into other branches don't release. Release runs queue one after another (`queue: max`), so merges made close together each get their own release. The steps:
   1. The `prepare` job picks the next version from the latest `vX.Y.Z` tag. The first release is 0.1.0; an `ft/` or `feature/` branch raises the minor version, and any other branch raises the patch. versionCode is major × 1,000,000 + minor × 1,000 + patch. For a new major version, push the tag (for example `v1.0.0`) by hand, and later releases count from it.
-  2. After checking that the merge commit is on `main`, run the unit tests and build a signed APK from that commit.
+  2. Run the unit tests and build a signed APK from the merge commit.
   3. `gh release create --target <merge commit>` creates the tag and publishes "Visor vX.Y.Z" with `visor-vX.Y.Z.apk` attached.
   4. Add the version's section to `CHANGELOG.md` and push that commit to `main` with the deploy key.
 
@@ -67,7 +67,7 @@ adb shell am start -W -n ashborne.visor/.MainActivity
   After a failure, use "Re-run failed jobs".
 - **Release notes** come from a `## Changelog` section in the pull request description (bullets, optionally grouped under `### Added`, `### Changed` or `### Fixed`), and fall back to the PR title. Without headings, the category follows the branch type. Pull requests never edit `CHANGELOG.md`.
 - **Repository secrets:** `VISOR_KEYSTORE_BASE64`, `VISOR_KEYSTORE_PASSWORD`, `VISOR_KEY_ALIAS` and `VISOR_KEY_PASSWORD` hold the release signing key; `VISOR_DEPLOY_KEY` holds the deploy key's private half.
-- `release.yml` uses `pull_request_target`, so it runs with secrets. It must never check out or run code from a pull request's head branch, only commits already on `main`. Pass PR titles, descriptions and branch names to scripts through `env:`, never inline them in `run:`.
+- `release.yml` runs with secrets, so it builds only commits already on `main`. Read pull request titles, descriptions and branch names from the API's JSON inside scripts, never inline them in `run:`. Don't switch it to `pull_request_target`: GitHub blocks that trigger by default on public repositories (enforced since 2 December 2026).
 
 ## Architecture (spec sections 3 to 8)
 
