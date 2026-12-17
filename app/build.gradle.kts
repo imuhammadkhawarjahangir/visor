@@ -1,0 +1,59 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+val releaseKeystoreFile = providers.environmentVariable("VISOR_KEYSTORE_FILE")
+
+android {
+    namespace = "ashborne.visor"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+
+    defaultConfig {
+        applicationId = "ashborne.visor"
+        minSdk {
+            version = release(31)
+        }
+        targetSdk {
+            version = release(37)
+        }
+        versionCode = providers.gradleProperty("visor.versionCode").map(String::toInt).getOrElse(1)
+        versionName = providers.gradleProperty("visor.versionName").getOrElse("0.0.0-dev")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = releaseKeystoreFile.map { file(it) }.orNull
+            storePassword = providers.environmentVariable("VISOR_KEYSTORE_PASSWORD").orNull
+            keyAlias = providers.environmentVariable("VISOR_KEY_ALIAS").orNull
+            keyPassword = providers.environmentVariable("VISOR_KEY_PASSWORD").orNull
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            if (releaseKeystoreFile.isPresent) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
+}
