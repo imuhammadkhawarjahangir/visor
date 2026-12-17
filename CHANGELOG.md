@@ -4,6 +4,12 @@ All notable changes to Visor are recorded in this file. The format follows [Keep
 
 Every pull request merged into `main` is published as a new release, and the release workflow adds its section to this file. Entries come from the `## Changelog` section of the pull request description, or from the pull request title if there is none. Don't edit this file by hand.
 
+## [0.2.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.2.0) - 2026-12-17
+
+### Added
+
+- Launcher icon: the Visor mark, a cyan visor with five voice-level bars, on the dark background. Android 13 and later can show it as a themed icon.
+
 ## [0.1.1](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.1.1) - 2026-12-17
 
 ### Changed
