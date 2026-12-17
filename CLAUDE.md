@@ -2,6 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Start of every session and after every compaction
+
+Do these first, before any other work:
+
+1. **Read every file in this project's memory folder**, not only `MEMORY.md`. The memory files hold the owner's working rules and the current status of work: open PR, branch, review round, backlog and next task.
+2. **Load the available plugins, skills, tools and MCP servers.** Go through the skills list and the deferred tools, and load the schemas the work is likely to need. For code, use Serena: call `initial_instructions` to get its session id, and check that it reports `kotlin` as an active language server.
+
 ## Project
 
 Visor is a personal, sideloaded Android voice assistant for one user. You say "Hey Friday" and a command. Claude, using tool calling, works out the action, and the app carries it out with the phone locked in a pocket. The source of truth is `docs/Visor-Technical-Spec.md`: read the sections that touch your task before writing code. Spec section 2 (fixed decisions) and section 7 (lock screen and trusted headphones) must not change without asking the owner.
