@@ -10,6 +10,7 @@ on:
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -44,10 +45,14 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           OUT_DIR: ${{ runner.temp }}/release
         run: |
+          existing=$(git tag --points-at "$MERGE_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
           latest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-          if [[ -z "$latest" ]]; then
+          if [[ -n "$existing" ]]; then
+            IFS=. read -r major minor patch <<< "${existing#v}"
+          elif [[ -z "$latest" ]]; then
             major=0 minor=1 patch=0
           else
             IFS=. read -r major minor patch <<< "${latest#v}"
@@ -147,7 +152,7 @@ jobs:
           done
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
 
-      - name: Build
+      - name: Test and build
         env:
           VISOR_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
           VISOR_KEYSTORE_PASSWORD: ${{ secrets.VISOR_KEYSTORE_PASSWORD }}
@@ -155,7 +160,7 @@ jobs:
           VISOR_KEY_PASSWORD: ${{ secrets.VISOR_KEY_PASSWORD }}
           VERSION_NAME: ${{ needs.prepare.outputs.version }}
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
-        run: ./gradlew assembleRelease -Pvisor.versionName="$VERSION_NAME" -Pvisor.versionCode="$VERSION_CODE"
+        run: ./gradlew testDebugUnitTest assembleRelease -Pvisor.versionName="$VERSION_NAME" -Pvisor.versionCode="$VERSION_CODE"
 
       - name: Rename APK
         env:
@@ -190,30 +195,45 @@ jobs:
           path: ${{ runner.temp }}/release
           merge-multiple: true
 
-      - name: Tag merge commit
+      - name: Check tag
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" "$MERGE_SHA" -m "Release $TAG"
-          git push origin "refs/tags/$TAG"
+          tagged=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)
+          if [[ -n "$tagged" && "$tagged" != "$MERGE_SHA" ]]; then
+            echo "::error::Tag $TAG already points at $tagged, not at the merge commit $MERGE_SHA"
+            exit 1
+          fi
 
-      - name: Create GitHub release
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          gh release create "$TAG" "$RUNNER_TEMP/release/visor-$TAG.apk" \
-            --title "Visor $TAG" \
-            --notes-file "$RUNNER_TEMP/release/notes.md" \
-            --verify-tag
+          apk="$RUNNER_TEMP/release/visor-$TAG.apk"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" --clobber
+          else
+            gh release create "$TAG" "$apk" \
+              --target "$MERGE_SHA" \
+              --title "Visor $TAG" \
+              --notes-file "$RUNNER_TEMP/release/notes.md"
+          fi
 
       - name: Add release to changelog
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          if grep -qF "## [$VERSION](" CHANGELOG.md; then
+            echo "CHANGELOG.md already has a section for $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           section="$RUNNER_TEMP/release/changelog-section.md"
           if grep -q '^## \[' CHANGELOG.md; then
             awk -v section="$section" '
