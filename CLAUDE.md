@@ -53,7 +53,7 @@ adb shell am start -W -n ashborne.visor/.MainActivity
 - **`main` is protected** by the "Protect main" repository ruleset: changes need a pull request, the "Build & test" check must pass, and force-pushes and deletion are blocked. Only deploy keys can bypass it, and the only deploy key belongs to the release workflow.
 - **`.github/workflows/build.yml`** runs lint, unit tests and a debug build on every pull request and every push to `main`. Its job, "Build & test", is the required check. It uploads the debug APK as an artifact.
 - **`.github/workflows/release.yml`** runs when a pull request is merged into `main`. Merges into other branches don't release. The steps:
-  1. `.github/scripts/release.sh prepare` picks the next version from the latest `vX.Y.Z` tag. The first release is 0.1.0; an `ft/` or `feature/` branch raises the minor version, and any other branch raises the patch. versionCode is major × 1,000,000 + minor × 1,000 + patch. For a new major version, push the tag (for example `v1.0.0`) by hand, and later releases count from it.
+  1. The `prepare` job picks the next version from the latest `vX.Y.Z` tag. The first release is 0.1.0; an `ft/` or `feature/` branch raises the minor version, and any other branch raises the patch. versionCode is major × 1,000,000 + minor × 1,000 + patch. For a new major version, push the tag (for example `v1.0.0`) by hand, and later releases count from it.
   2. Build a signed APK from the merge commit, after checking that the commit is on `main`.
   3. Tag the merge commit and publish the GitHub release "Visor vX.Y.Z" with `visor-vX.Y.Z.apk` attached.
   4. Add the version's section to `CHANGELOG.md` and push that commit to `main` with the deploy key.

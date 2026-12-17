@@ -14,6 +14,10 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   prepare:
     name: Prepare version and notes
@@ -41,7 +45,51 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           REPO: ${{ github.repository }}
           OUT_DIR: ${{ runner.temp }}/release
-        run: .github/scripts/release.sh prepare
+        run: |
+          latest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [[ -z "$latest" ]]; then
+            major=0 minor=1 patch=0
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            case "$HEAD_REF" in
+              ft/*|feature/*) minor=$((minor + 1)) patch=0 ;;
+              *) patch=$((patch + 1)) ;;
+            esac
+          fi
+          if (( minor > 999 || patch > 999 )); then
+            echo "::error::Minor and patch versions must stay below 1000 to fit versionCode"
+            exit 1
+          fi
+          version="$major.$minor.$patch"
+
+          case "$HEAD_REF" in
+            ft/*|feature/*) category="Added" ;;
+            fix/*|bugfix/*|hf/*|hotfix/*) category="Fixed" ;;
+            *) category="Changed" ;;
+          esac
+
+          entries=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | awk '
+            /^## Changelog[[:space:]]*$/ { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' | sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}')
+          if [[ -z "$entries" ]]; then
+            entries="- $PR_TITLE"
+          fi
+          if ! grep -q '^### ' <<< "$entries"; then
+            entries="### $category"$'\n\n'"$entries"
+          fi
+
+          mkdir -p "$OUT_DIR"
+          printf '%s\n\nPull request: #%s\n' "$entries" "$PR_NUMBER" > "$OUT_DIR/notes.md"
+          printf '## [%s](https://github.com/%s/releases/tag/v%s) - %s\n\n%s\n\n' \
+            "$version" "$REPO" "$version" "$(date -u +%Y-%m-%d)" "$entries" > "$OUT_DIR/changelog-section.md"
+
+          {
+            echo "version=$version"
+            echo "version_code=$((major * 1000000 + minor * 1000 + patch))"
+            echo "tag=v$version"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Upload notes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -166,7 +214,16 @@ jobs:
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          .github/scripts/release.sh insert-changelog "$RUNNER_TEMP/release/changelog-section.md"
+          section="$RUNNER_TEMP/release/changelog-section.md"
+          if grep -q '^## \[' CHANGELOG.md; then
+            awk -v section="$section" '
+              !done && /^## \[/ { while ((getline line < section) > 0) print line; done = 1 }
+              { print }
+            ' CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
+          else
+            { cat CHANGELOG.md; printf '\n'; cat "$section"; } > "$RUNNER_TEMP/CHANGELOG.md"
+          fi
+          sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}' "$RUNNER_TEMP/CHANGELOG.md" > CHANGELOG.md
           git add CHANGELOG.md
           git commit -m "Update changelog for $TAG"
           for attempt in 1 2 3; do
