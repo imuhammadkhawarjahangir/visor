@@ -1,6 +1,6 @@
 package ashborne.visor.ui.screens
 
-enum class HomeStatus { Standby, Paused, Thinking, Error, NeedsUnlock }
+enum class HomeStatus { Standby, Paused, Stopped, Thinking, Error, NeedsUnlock }
 
 enum class ActivityStatus { Done, Sent, Cancelled }
 

@@ -80,7 +80,8 @@ The UI (milestone 1) is built on foundation-only Compose, without Material:
 - `ui/components` holds the square-cornered building blocks.
 - `ui/screens` holds the stateless screens. Each takes plain state and callbacks, and has `@VisorPreview`s.
 - `ui/navigation/VisorApp` owns a Navigation 3 back stack of `@Serializable` `NavKey`s. The back-stack rules are plain functions in `Destinations.kt`, unit-tested in `BackStackTest`. Listening and Confirm aren't back-stack entries: they are drawn in place of `NavDisplay` from the session state.
-- For now all state comes from `ui/fake/FakeAppState`, a demo state holder in which tapping the Home mic simulates "Hey Friday". The service replaces it in milestone 2.
+- For now all state comes from `ui/fake/FakeAppState`, a demo `ViewModel` in which tapping the Home mic simulates "Hey Friday". The service replaces it in milestone 2.
+- `MainActivity` is portrait-only, per spec section 10.
 - Insets: the root pads by `safeDrawing` plus the bottom mandatory-gesture inset. Some devices, such as the OnePlus test phone in gesture mode, report a 0 px navigation bar while reserving a 90 px home-swipe zone.
 
 The flow of one command: `ListeningService` (a foreground service of type microphone) runs the Porcupine wake phrase on the headset mic, then `SpeechCapture` turns speech into a transcript. `AgentLoop` sends that to the Claude Messages API with tool definitions, for at most 8 tool rounds. `ToolExecutor` runs each `tool_use` through the device controllers, and `TextToSpeech` speaks the final text. The service exposes its session state as a `StateFlow`, and the UI renders from it.

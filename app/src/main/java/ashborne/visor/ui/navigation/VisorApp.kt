@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
@@ -41,7 +41,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun VisorApp() {
-    val state = remember { FakeAppState() }
+    val state = viewModel { FakeAppState() }
     val backStack = rememberNavBackStack(Setup)
     val session = state.session
 
@@ -82,6 +82,7 @@ fun VisorApp() {
                                 headsetConnected = true,
                                 onDemoCommand = state::startDemoCommand,
                                 onTogglePause = state::togglePause,
+                                onStartListening = state::startListening,
                             )
                         }
                     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ashborne.visor.R
 import ashborne.visor.ui.components.Eyebrow
+import ashborne.visor.ui.components.PrimaryButton
 import ashborne.visor.ui.components.ScreenTitle
 import ashborne.visor.ui.components.SecondaryButton
 import ashborne.visor.ui.components.StatusChip
@@ -49,6 +50,9 @@ private fun HomeStatus.statusCopy(): StatusCopy = when (this) {
     HomeStatus.Paused -> StatusCopy(
         R.string.home_paused_eyebrow, R.string.home_paused_title, R.string.home_paused_body, VisorColors.TextSecondary,
     )
+    HomeStatus.Stopped -> StatusCopy(
+        R.string.home_stopped_eyebrow, R.string.home_stopped_title, R.string.home_stopped_body, VisorColors.TextSecondary,
+    )
     HomeStatus.Thinking -> StatusCopy(
         R.string.home_thinking_eyebrow, R.string.home_thinking_title, R.string.home_thinking_body, VisorColors.Accent,
     )
@@ -66,6 +70,7 @@ fun ColumnScope.HomeContent(
     headsetConnected: Boolean,
     onDemoCommand: () -> Unit,
     onTogglePause: () -> Unit,
+    onStartListening: () -> Unit,
 ) {
     val copy = status.statusCopy()
     Column(
@@ -116,7 +121,14 @@ fun ColumnScope.HomeContent(
             }
         }
         when (status) {
-            HomeStatus.NeedsUnlock -> Spacer(Modifier.height(64.dp))
+            HomeStatus.Standby, HomeStatus.Error -> SecondaryButton(
+                text = stringResource(R.string.home_pause_listening),
+                onClick = onTogglePause,
+                height = 64.dp,
+                borderColor = VisorColors.Border,
+                textStyle = VisorType.ButtonLarge,
+                icon = R.drawable.ic_pause,
+            )
             HomeStatus.Paused -> SecondaryButton(
                 text = stringResource(R.string.home_resume_listening),
                 onClick = onTogglePause,
@@ -125,14 +137,11 @@ fun ColumnScope.HomeContent(
                 textStyle = VisorType.ButtonLarge,
                 icon = R.drawable.ic_mic,
             )
-            else -> SecondaryButton(
-                text = stringResource(R.string.home_pause_listening),
-                onClick = onTogglePause,
-                height = 64.dp,
-                borderColor = VisorColors.Border,
-                textStyle = VisorType.ButtonLarge,
-                icon = R.drawable.ic_pause,
+            HomeStatus.Stopped -> PrimaryButton(
+                text = stringResource(R.string.home_start_listening),
+                onClick = onStartListening,
             )
+            HomeStatus.Thinking, HomeStatus.NeedsUnlock -> Spacer(Modifier.height(64.dp))
         }
     }
 }
@@ -172,7 +181,13 @@ private fun MicMark(tone: Color, onClick: (() -> Unit)?) {
 @Composable
 private fun HomePreview(status: HomeStatus) {
     Column(Modifier.fillMaxSize()) {
-        HomeContent(status = status, headsetConnected = true, onDemoCommand = {}, onTogglePause = {})
+        HomeContent(
+            status = status,
+            headsetConnected = true,
+            onDemoCommand = {},
+            onTogglePause = {},
+            onStartListening = {},
+        )
     }
 }
 
@@ -183,6 +198,10 @@ private fun HomeStandbyPreview() = HomePreview(HomeStatus.Standby)
 @VisorPreview
 @Composable
 private fun HomePausedPreview() = HomePreview(HomeStatus.Paused)
+
+@VisorPreview
+@Composable
+private fun HomeStoppedPreview() = HomePreview(HomeStatus.Stopped)
 
 @VisorPreview
 @Composable

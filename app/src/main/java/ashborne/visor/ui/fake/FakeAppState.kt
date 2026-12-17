@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
 import ashborne.visor.ui.screens.ActivityEntry
 import ashborne.visor.ui.screens.ActivityStatus
 import ashborne.visor.ui.screens.AskBefore
@@ -17,12 +18,13 @@ import java.time.format.DateTimeFormatter
 sealed interface SessionState {
     data object Standby : SessionState
     data object Paused : SessionState
+    data object Stopped : SessionState
     data class Listening(val transcript: String) : SessionState
     data object Thinking : SessionState
     data class Confirming(val request: ConfirmRequest) : SessionState
 }
 
-class FakeAppState(private val now: () -> LocalTime = LocalTime::now) {
+class FakeAppState(private val now: () -> LocalTime = LocalTime::now) : ViewModel() {
     var setup by mutableStateOf(FakeData.setup)
         private set
     var session by mutableStateOf<SessionState>(SessionState.Standby)
@@ -35,6 +37,7 @@ class FakeAppState(private val now: () -> LocalTime = LocalTime::now) {
     val homeStatus: HomeStatus
         get() = when (session) {
             SessionState.Paused -> HomeStatus.Paused
+            SessionState.Stopped -> HomeStatus.Stopped
             SessionState.Thinking -> HomeStatus.Thinking
             else -> HomeStatus.Standby
         }
@@ -88,7 +91,13 @@ class FakeAppState(private val now: () -> LocalTime = LocalTime::now) {
     }
 
     fun stopFriday() {
-        session = SessionState.Paused
+        session = SessionState.Stopped
+    }
+
+    fun startListening() {
+        if (session == SessionState.Stopped) {
+            session = SessionState.Standby
+        }
     }
 
     fun forget(entry: MemoryEntry) {

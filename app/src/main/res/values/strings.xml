@@ -52,6 +52,10 @@
     <string name="home_paused_eyebrow">Paused</string>
     <string name="home_paused_title">Listening paused</string>
     <string name="home_paused_body">Friday won’t hear “Hey Friday” until you resume.</string>
+    <string name="home_start_listening">Start listening</string>
+    <string name="home_stopped_eyebrow">Stopped</string>
+    <string name="home_stopped_title">Friday is off</string>
+    <string name="home_stopped_body">Friday isn’t listening for “Hey Friday”. Start listening to turn it back on.</string>
     <string name="home_thinking_eyebrow">Thinking</string>
     <string name="home_thinking_title">Working on it</string>
     <string name="home_thinking_body">Friday is working out what to do.</string>

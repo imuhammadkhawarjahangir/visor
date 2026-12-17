@@ -65,8 +65,26 @@ class FakeAppStateTest {
     }
 
     @Test
-    fun stoppingFridayPausesListening() {
+    fun stoppingFridayTurnsItOffUntilStartListening() {
         state.stopFriday()
+        assertEquals(SessionState.Stopped, state.session)
+        assertEquals(HomeStatus.Stopped, state.homeStatus)
+        state.startListening()
+        assertEquals(SessionState.Standby, state.session)
+    }
+
+    @Test
+    fun stoppedFridayIgnoresPauseAndTheDemoCommand() {
+        state.stopFriday()
+        state.togglePause()
+        state.startDemoCommand()
+        assertEquals(SessionState.Stopped, state.session)
+    }
+
+    @Test
+    fun startListeningOnlyLeavesTheStoppedState() {
+        state.togglePause()
+        state.startListening()
         assertEquals(SessionState.Paused, state.session)
     }
 
