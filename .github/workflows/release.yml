@@ -119,6 +119,7 @@ jobs:
             exit 1
           fi
           version="$major.$minor.$patch"
+          echo "::notice::Releasing v$version for #$PR_NUMBER"
 
           case "$HEAD_REF" in
             ft/*|feature/*) category="Added" ;;
@@ -202,6 +203,14 @@ jobs:
           VERSION_NAME: ${{ needs.prepare.outputs.version }}
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
         run: ./gradlew lintDebug testDebugUnitTest assembleRelease -Pvisor.versionName="$VERSION_NAME" -Pvisor.versionCode="$VERSION_CODE"
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-${{ github.sha }}
+          path: app/build/reports
+          retention-days: 7
 
       - name: Rename APK
         env:

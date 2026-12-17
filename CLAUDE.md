@@ -64,7 +64,9 @@ adb shell am start -W -n ashborne.visor/.MainActivity
   - A changelog section that's already there is left alone.
   - A tag that points at a different commit stops the run with an error.
 
-  After a failure, use "Re-run failed jobs".
+  After a failure, use "Re-run failed jobs". A failed build uploads its lint and test reports as `reports-<sha>`.
+
+  If a merge commit can never pass the build (for example, two pull requests that each passed alone fail lint together), re-running won't help, and the merge-order check blocks every later release. Fix it in a new pull request, and mention the broken one in its changelog. Then tag the broken merge commit by hand with the version its failed run announced (`git tag vX.Y.Z <sha>`, then `git push origin vX.Y.Z`). That version gets no release, and the fix releases the next one. If the fix merged before the tag was pushed, re-run the fix's failed Release run.
 - **Release notes** come from a `## Changelog` section in the pull request description (bullets, optionally grouped under `### Added`, `### Changed` or `### Fixed`), and fall back to the PR title. Without headings, the category follows the branch type. Pull requests never edit `CHANGELOG.md`.
 - **Repository secrets:** `VISOR_KEYSTORE_BASE64`, `VISOR_KEYSTORE_PASSWORD`, `VISOR_KEY_ALIAS` and `VISOR_KEY_PASSWORD` hold the release signing key; `VISOR_DEPLOY_KEY` holds the deploy key's private half.
 - `release.yml` runs with secrets, so it builds only commits already on `main`. Read pull request titles, descriptions and branch names from the API's JSON inside scripts, never inline them in `run:`. Don't switch it to `pull_request_target`: GitHub blocks that trigger by default on public repositories (enforced since 2 December 2026).
