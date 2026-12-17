@@ -1,4 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Visor</string>
+    <string name="assistant_name">Friday</string>
+    <string name="quoted">“%1$s”</string>
+    <string name="value_with_chevron">%1$s ›</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_activity">Activity</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="setup_eyebrow">One-time setup</string>
+    <string name="setup_title">Set up Friday</string>
+    <string name="setup_body">Do this once with the phone in hand. After that, everything is by voice.</string>
+    <string name="setup_progress" tools:ignore="PluralsCandidate">%1$d of %2$d done</string>
+    <string name="setup_next">Next: %1$s</string>
+    <string name="setup_all_done">All done</string>
+    <string name="setup_start_listening">Start listening</string>
+    <string name="setup_action_allow">Allow</string>
+    <string name="setup_action_add">Add</string>
+    <string name="setup_action_choose">Choose</string>
+    <string name="setup_status_granted">Granted</string>
+    <string name="setup_status_added">Added</string>
+    <string name="setup_status_chosen">Chosen</string>
+    <string name="setup_microphone">Microphone</string>
+    <string name="setup_microphone_detail">Hears the wake word</string>
+    <string name="setup_background_service">Background service</string>
+    <string name="setup_background_service_detail">Keeps Friday on, screen off</string>
+    <string name="setup_calls_and_texts">Calls and texts</string>
+    <string name="setup_calls_and_texts_detail">Calls and texts people for you</string>
+    <string name="setup_notification_access">Notification access</string>
+    <string name="setup_notification_access_detail">Controls music and replies to messages</string>
+    <string name="setup_accessibility">Accessibility</string>
+    <string name="setup_accessibility_detail">Taps and types in other apps</string>
+    <string name="setup_battery_limits">Battery limits</string>
+    <string name="setup_battery_limits_detail">Stops Android closing Visor</string>
+    <string name="setup_trusted_headphones">Trusted headphones</string>
+    <string name="setup_trusted_headphones_detail">Lets Friday work with the phone locked</string>
+    <string name="setup_claude_key">Claude API key</string>
+    <string name="setup_claude_key_detail">Connects Friday to Claude</string>
+    <string name="setup_picovoice_key">Picovoice key</string>
+    <string name="setup_picovoice_key_detail">Recognises “Hey Friday” on the phone</string>
+
+    <string name="home_headset_connected">Headset connected</string>
+    <string name="home_headset_disconnected">No headset</string>
+    <string name="home_demo_command">Try a demo command</string>
+    <string name="home_pause_listening">Pause listening</string>
+    <string name="home_resume_listening">Resume listening</string>
+    <string name="home_standby_eyebrow">Standing by</string>
+    <string name="home_standby_title">Say “Hey Friday”</string>
+    <string name="home_standby_body">The wake word is heard on your phone. Nothing leaves it until you say it.</string>
+    <string name="home_paused_eyebrow">Paused</string>
+    <string name="home_paused_title">Listening paused</string>
+    <string name="home_paused_body">Friday won’t hear “Hey Friday” until you resume.</string>
+    <string name="home_thinking_eyebrow">Thinking</string>
+    <string name="home_thinking_title">Working on it</string>
+    <string name="home_thinking_body">Friday is working out what to do.</string>
+    <string name="home_error_eyebrow">Try again</string>
+    <string name="home_error_title">Didn’t catch that</string>
+    <string name="home_error_body">Say “Hey Friday”, then your command.</string>
+    <string name="home_locked_eyebrow">After a restart</string>
+    <string name="home_locked_title">Unlock once to start Friday</string>
+    <string name="home_locked_body">Android keeps Friday off until you unlock the phone by hand once.</string>
+
+    <string name="listening_chip">Listening</string>
+    <string name="listening_eyebrow">Wake word heard</string>
+    <string name="listening_title">Go ahead</string>
+    <string name="listening_levels">Live voice level</string>
+    <string name="listening_heard_so_far">Heard so far</string>
+    <string name="listening_cancel">Cancel</string>
+    <string name="listening_cancel_hint">or say “Never mind”</string>
+
+    <string name="confirm_chip">Reading it back</string>
+    <string name="confirm_eyebrow">Check before sending</string>
+    <string name="confirm_title">Send this?</string>
+    <string name="confirm_send">Send</string>
+    <string name="confirm_send_hint">or say “Yes”</string>
+    <string name="confirm_cancel">Cancel</string>
+    <string name="confirm_cancel_hint">or say “No”</string>
+    <string name="confirm_footer">Nothing sends without your yes.</string>
+
+    <string name="activity_title">Activity</string>
+    <plurals name="activity_summary">
+        <item quantity="one">Today · %d thing Friday heard</item>
+        <item quantity="other">Today · %d things Friday heard</item>
+    </plurals>
+    <string name="activity_empty">Nothing yet today. Say “Hey Friday” to start.</string>
+    <string name="activity_status_done">Done</string>
+    <string name="activity_status_sent">Sent</string>
+    <string name="activity_status_cancelled">Cancelled</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_group_voice">Voice</string>
+    <string name="settings_wake_word">Wake word</string>
+    <string name="settings_talks_back">Friday talks back</string>
+    <string name="settings_talks_back_headset">Through headset</string>
+    <string name="settings_group_ask_before">Ask me before</string>
+    <string name="settings_ask_messages">Sending messages</string>
+    <string name="settings_ask_calls">Making calls</string>
+    <string name="settings_ask_music_and_maps">Music and maps</string>
+    <string name="settings_group_lock_screen">Lock screen</string>
+    <string name="settings_trusted_headphones">Trusted headphones</string>
+    <string name="settings_not_chosen">Not chosen</string>
+    <string name="settings_unlock_for_tasks">Unlock for tasks</string>
+    <string name="settings_phone_pin">Phone PIN</string>
+    <string name="settings_pin_set">Set</string>
+    <string name="settings_pin_not_set">Not set</string>
+    <string name="settings_group_brain">Brain</string>
+    <string name="settings_ai_model">AI model</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_api_key_saved">Saved</string>
+    <string name="settings_api_key_missing">Not added</string>
+    <string name="settings_memory">Memory</string>
+    <plurals name="settings_memory_count">
+        <item quantity="one">%d saved</item>
+        <item quantity="other">%d saved</item>
+    </plurals>
+    <string name="settings_stop">Stop Friday completely</string>
+
+    <string name="memory_back">Settings</string>
+    <string name="memory_title">Memory</string>
+    <string name="memory_body">What Friday knows about you. It goes along with each command.</string>
+    <string name="memory_group_people">People</string>
+    <string name="memory_group_defaults">Defaults</string>
+    <string name="memory_forget">Forget %1$s</string>
+    <string name="memory_empty">Nothing saved yet.</string>
+    <string name="memory_hint">Say “Hey Friday, remember…” to add one by voice</string>
+    <string name="memory_add">Add a memory</string>
 </resources>
