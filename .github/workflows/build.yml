@@ -19,7 +19,79 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
+
+      - name: Check version and changelog
+        run: |
+          part='(0|[1-9][0-9]{0,2})'
+          version_re="^$part\.$part\.$part\$"
+          heading_re="^## ($part\.$part\.$part) - [0-9]{4}-[0-9]{2}-[0-9]{2}\$"
+          status=0
+          fail() { echo "::error::$1"; status=1; }
+          version_field() { awk -F= '$1 == "visor.versionName" { n++; v = substr($0, length($1) + 2) } END { if (n == 1) print v }'; }
+          changelog_versions() { sed -n -E "s/$heading_re/\1/p"; }
+          newer() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" ]]; }
+
+          if ! git rev-parse -q --verify HEAD^2 > /dev/null; then
+            echo "::error::Expected the pull request's merge commit, with the base branch as its first parent"
+            exit 1
+          fi
+
+          version=$(version_field < gradle.properties)
+          if ! [[ "$version" =~ $version_re ]]; then
+            fail "gradle.properties needs one visor.versionName=X.Y.Z line, each part from 0 to 999"
+          fi
+          bad=$(grep -E '^## ' CHANGELOG.md | grep -vxF '## Unreleased' | grep -vE "$heading_re" || true)
+          if [[ -n "$bad" ]]; then
+            fail "CHANGELOG.md headings must be '## Unreleased' or '## X.Y.Z - YYYY-MM-DD', not: $(echo $bad)"
+          fi
+          if [[ "$(grep -m 1 -E '^## ' CHANGELOG.md)" != "## Unreleased" || "$(grep -cxF '## Unreleased' CHANGELOG.md)" != 1 ]]; then
+            fail "CHANGELOG.md needs one '## Unreleased' heading, above every release"
+          fi
+          if [[ -n "$(awk '/^## /{ inside = ($0 == "## Unreleased"); next } inside && NF' CHANGELOG.md)" ]]; then
+            fail "CHANGELOG.md has entries under '## Unreleased': move them into this pull request's version section"
+          fi
+          versions=$(changelog_versions < CHANGELOG.md)
+          if [[ "$versions" != "$(sort -r -u -V <<< "$versions")" ]]; then
+            fail "CHANGELOG.md sections must be newest first, with each version once"
+          fi
+          if [[ "$(head -n 1 <<< "$versions")" != "$version" ]]; then
+            fail "The newest section in CHANGELOG.md must be for visor.versionName ($version)"
+          fi
+
+          base_version=$(git show HEAD^1:gradle.properties | version_field)
+          if [[ -z "$base_version" ]]; then
+            echo "::notice::The base branch has no visor.versionName, so there is no earlier version to compare with"
+            exit "$status"
+          fi
+          base_versions=$(git show HEAD^1:CHANGELOG.md | changelog_versions)
+          added=$(comm -23 <(sort <<< "$versions") <(sort <<< "$base_versions") | grep . || true)
+          dropped=$(comm -13 <(sort <<< "$versions") <(sort <<< "$base_versions") | grep . || true)
+          if [[ -n "$dropped" ]]; then
+            fail "CHANGELOG.md removes sections the base branch has: $(echo $dropped)"
+          fi
+          shipping=$(git diff --name-only HEAD^1 HEAD \
+            | grep -vE '^(docs/|\.github/|[^/]+\.md$|app/src/(test|androidTest)/|\.gitignore$|\.gitattributes$|gradle\.properties$)' || true)
+          if ! diff -q <(git show HEAD^1:gradle.properties | grep -v '^visor\.versionName=') \
+                       <(grep -v '^visor\.versionName=' gradle.properties) > /dev/null; then
+            shipping+=" gradle.properties"
+          fi
+          shipping=$(echo $shipping)
+          if [[ -n "$shipping" ]]; then
+            echo "Changes the app: $(echo $shipping)"
+            if ! newer "$version" "$base_version"; then
+              fail "This pull request changes the app, so it's a release: raise visor.versionName above $base_version (CONTRIBUTING.md, \"Releases and versions\")"
+            elif [[ "$added" != "$version" ]]; then
+              fail "CHANGELOG.md needs one new section, for $version, and no other"
+            fi
+          else
+            echo "Changes only docs, tests or CI"
+            if [[ "$version" != "$base_version" || -n "$added" ]]; then
+              fail "This pull request changes only docs, tests or CI, so it isn't a release: keep visor.versionName at $base_version and add no section to CHANGELOG.md"
+            fi
+          fi
+          exit "$status"
 
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

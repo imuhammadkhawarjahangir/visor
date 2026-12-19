@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    paths:
+      - CHANGELOG.md
+      - gradle.properties
+      - .github/workflows/release.yml
 
 concurrency:
   group: ${{ github.workflow }}
@@ -19,149 +23,85 @@ defaults:
 
 jobs:
   prepare:
-    name: Prepare version and notes
+    name: Find unpublished versions
     if: github.repository == 'imuhammadkhawarjahangir/visor'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      pull-requests: read
     outputs:
-      release: ${{ steps.pr.outputs.found }}
-      version: ${{ steps.prepare.outputs.version }}
-      version_code: ${{ steps.prepare.outputs.version_code }}
-      tag: ${{ steps.prepare.outputs.tag }}
+      version: ${{ steps.versions.outputs.version }}
+      pending: ${{ steps.versions.outputs.pending }}
+      build: ${{ steps.versions.outputs.build }}
 
     steps:
       - name: Checkout pushed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
 
-      - name: Find the merged pull request
-        id: pr
+      - name: Compare the changelog with published releases
+        id: versions
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          MERGE_SHA: ${{ github.sha }}
-          PR_FILE: ${{ runner.temp }}/pull-request.json
+          GH_REPO: ${{ github.repository }}
+          NOTES_DIR: ${{ runner.temp }}/notes
         run: |
-          committer=$(git log -1 --format='%ce' "$MERGE_SHA")
-          subject=$(git log -1 --format='%s' "$MERGE_SHA")
-          if [[ "$committer" == "41898282+github-actions[bot]@users.noreply.github.com" && "$subject" == "Update changelog for v"* ]]; then
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$MERGE_SHA is the release workflow's changelog commit; nothing to release."
-            exit 0
-          fi
-          for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPO/commits/$MERGE_SHA/pulls" \
-              --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$MERGE_SHA\")] | first // empty" \
-              > "$PR_FILE" 2> "$RUNNER_TEMP/lookup-error.txt"; then
-              if [[ -s "$PR_FILE" ]]; then
-                echo "found=true" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-            else
-              : > "$PR_FILE"
-              echo "::warning::Pull request lookup failed on attempt $attempt: $(head -c 300 "$RUNNER_TEMP/lookup-error.txt")"
-            fi
-            if (( attempt < 6 )); then
-              sleep 10
-            fi
-          done
-          echo "::error::No merged pull request has $MERGE_SHA as its merge commit. Re-run this workflow once GitHub links the commit to its pull request."
-          exit 1
-
-      - name: Pick version and write notes
-        id: prepare
-        if: steps.pr.outputs.found == 'true'
-        env:
-          PR_FILE: ${{ runner.temp }}/pull-request.json
-          REPO: ${{ github.repository }}
-          MERGE_SHA: ${{ github.sha }}
-          BEFORE_SHA: ${{ github.event.before }}
-          RELEASE_BASELINE: 4f3e7d912dd9eb60c22fc41f6f69d0f68818b858
-          OUT_DIR: ${{ runner.temp }}/release
-        run: |
-          PR_NUMBER=$(jq -r '.number' "$PR_FILE")
-          PR_TITLE=$(jq -r '.title' "$PR_FILE")
-          PR_BODY=$(jq -r '.body // ""' "$PR_FILE")
-          HEAD_REF=$(jq -r '.head.ref' "$PR_FILE")
-
-          existing=$(git tag --points-at "$MERGE_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-          latest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-          if [[ -z "$existing" ]]; then
-            if [[ -n "$latest" ]] && ! git merge-base --is-ancestor "$latest" "$MERGE_SHA"; then
-              echo "::error::$latest is not an ancestor of $MERGE_SHA, so this commit is older than the latest release. Versions must follow merge order."
-              exit 1
-            fi
-            released="${latest:-$RELEASE_BASELINE}"
-            pending=$(git log --first-parent --format='%H%x09%ce%x09%s' "$released..$BEFORE_SHA" \
-              | awk -F '\t' '!($2 == "41898282+github-actions[bot]@users.noreply.github.com" && index($3, "Update changelog for v") == 1) { print $1 }')
-            if [[ -n "$pending" ]]; then
-              echo "::error::Commits merged after $released have no release yet: $(echo $pending). Re-run their Release runs first, in merge order, then re-run this one."
-              exit 1
-            fi
-          fi
-          if [[ -n "$existing" ]]; then
-            IFS=. read -r major minor patch <<< "${existing#v}"
-          elif [[ -z "$latest" ]]; then
-            major=0 minor=1 patch=0
-          else
-            IFS=. read -r major minor patch <<< "${latest#v}"
-            case "$HEAD_REF" in
-              ft/*|feature/*) minor=$((minor + 1)) patch=0 ;;
-              *) patch=$((patch + 1)) ;;
-            esac
-          fi
-          if (( minor > 999 || patch > 999 )); then
-            echo "::error::Minor and patch versions must stay below 1000 to fit versionCode"
+          version=$(awk -F= '$1 == "visor.versionName" { print substr($0, length($1) + 2) }' gradle.properties)
+          versions=$(sed -n -E 's/^## ([0-9]+\.[0-9]+\.[0-9]+) - [0-9]{4}-[0-9]{2}-[0-9]{2}$/\1/p' CHANGELOG.md)
+          if [[ -z "$version" || "$(head -n 1 <<< "$versions")" != "$version" ]]; then
+            echo "::error::The newest section in CHANGELOG.md must be for visor.versionName in gradle.properties ($version)"
             exit 1
           fi
-          version="$major.$minor.$patch"
-          echo "::notice::Releasing v$version for #$PR_NUMBER"
 
-          case "$HEAD_REF" in
-            ft/*|feature/*) category="Added" ;;
-            fix/*|bugfix/*|hf/*|hotfix/*) category="Fixed" ;;
-            *) category="Changed" ;;
-          esac
+          published=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          pending=()
+          while read -r v; do
+            if ! grep -qxF "v$v" <<< "$published"; then
+              pending+=("$v")
+            fi
+          done < <(tac <<< "$versions")
 
-          entries=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | awk '
-            /^## Changelog[[:space:]]*$/ { inside = 1; next }
-            inside && /^## / { exit }
-            inside { print }
-          ' | sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}')
-          if [[ -z "$entries" ]]; then
-            entries="- $PR_TITLE"
-          fi
-          if ! grep -q '^### ' <<< "$entries"; then
-            entries="### $category"$'\n\n'"$entries"
+          build=false
+          if [[ " ${pending[*]} " == *" $version "* ]]; then
+            build=true
+          elif ! gh release view "v$version" --json assets --jq '.assets[].name' | grep -qxF "visor-v$version.apk"; then
+            build=true
           fi
 
-          mkdir -p "$OUT_DIR"
-          printf '%s\n\nPull request: #%s\n' "$entries" "$PR_NUMBER" > "$OUT_DIR/notes.md"
-          printf '## [%s](https://github.com/%s/releases/tag/v%s) - %s\n\n%s\n\n' \
-            "$version" "$REPO" "$version" "$(date -u +%Y-%m-%d)" "$entries" > "$OUT_DIR/changelog-section.md"
+          mkdir -p "$NOTES_DIR"
+          for v in "${pending[@]}"; do
+            awk -v heading="## $v - " '
+              index($0, heading) == 1 { inside = 1; next }
+              inside && /^## / { exit }
+              inside { print }
+            ' CHANGELOG.md | sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}' > "$NOTES_DIR/v$v.md"
+            if [[ "$v" != "$version" ]]; then
+              printf '\nThis version has no APK of its own: its changes are in `visor-v%s.apk`, published with v%s.\n' \
+                "$version" "$version" >> "$NOTES_DIR/v$v.md"
+            fi
+          done
 
+          if [[ ${#pending[@]} -eq 0 && "$build" == false ]]; then
+            echo "::notice::Every version in CHANGELOG.md is already published, up to v$version"
+          else
+            echo "::notice::Publishing ${pending[*]:-no new versions}; v$version APK: $build"
+          fi
           {
             echo "version=$version"
-            echo "version_code=$((major * 1000000 + minor * 1000 + patch))"
-            echo "tag=v$version"
+            echo "pending=${pending[*]}"
+            echo "build=$build"
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload notes
-        if: steps.pr.outputs.found == 'true'
+        if: steps.versions.outputs.pending != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
-          path: ${{ runner.temp }}/release
+          path: ${{ runner.temp }}/notes
           retention-days: 1
 
   build:
     name: Build signed APK
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
+    if: needs.prepare.outputs.build == 'true'
     runs-on: ubuntu-24.04
 
     steps:
@@ -200,9 +140,7 @@ jobs:
           VISOR_KEYSTORE_PASSWORD: ${{ secrets.VISOR_KEYSTORE_PASSWORD }}
           VISOR_KEY_ALIAS: ${{ secrets.VISOR_KEY_ALIAS }}
           VISOR_KEY_PASSWORD: ${{ secrets.VISOR_KEY_PASSWORD }}
-          VERSION_NAME: ${{ needs.prepare.outputs.version }}
-          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
-        run: ./gradlew lintDebug testDebugUnitTest assembleRelease -Pvisor.versionName="$VERSION_NAME" -Pvisor.versionCode="$VERSION_CODE"
+        run: ./gradlew lintDebug testDebugUnitTest assembleRelease
 
       - name: Upload reports
         if: failure()
@@ -214,94 +152,57 @@ jobs:
 
       - name: Rename APK
         env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: mv app/build/outputs/apk/release/app-release.apk "visor-$TAG.apk"
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: mv app/build/outputs/apk/release/app-release.apk "visor-v$VERSION.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visor-apk
-          path: visor-${{ needs.prepare.outputs.tag }}.apk
+          path: visor-v${{ needs.prepare.outputs.version }}.apk
           retention-days: 1
 
   release:
-    name: Publish release
+    name: Publish releases
     needs: [prepare, build]
-    if: needs.prepare.outputs.release == 'true'
+    if: >-
+      !cancelled()
+      && needs.prepare.result == 'success'
+      && (needs.build.result == 'success' || needs.build.result == 'skipped')
+      && (needs.prepare.outputs.pending != '' || needs.prepare.outputs.build == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
 
     steps:
-      - name: Checkout main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0
-          ssh-key: ${{ secrets.VISOR_DEPLOY_KEY }}
-
       - name: Download notes and APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/release
           merge-multiple: true
 
-      - name: Check tag
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          MERGE_SHA: ${{ github.sha }}
-        run: |
-          tagged=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)
-          if [[ -n "$tagged" && "$tagged" != "$MERGE_SHA" ]]; then
-            echo "::error::Tag $TAG already points at $tagged, not at the merge commit $MERGE_SHA"
-            exit 1
-          fi
-
-      - name: Publish GitHub release
+      - name: Publish GitHub releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-          MERGE_SHA: ${{ github.sha }}
-        run: |
-          apk="$RUNNER_TEMP/release/visor-$TAG.apk"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$apk" --clobber
-          else
-            gh release create "$TAG" "$apk" \
-              --target "$MERGE_SHA" \
-              --title "Visor $TAG" \
-              --notes-file "$RUNNER_TEMP/release/notes.md"
-          fi
-
-      - name: Add release to changelog
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
+          COMMIT: ${{ github.sha }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          PENDING: ${{ needs.prepare.outputs.pending }}
+          BUILD: ${{ needs.prepare.outputs.build }}
         run: |
-          if grep -qF "## [$VERSION](" CHANGELOG.md; then
-            echo "CHANGELOG.md already has a section for $VERSION"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          section="$RUNNER_TEMP/release/changelog-section.md"
-          if grep -q '^## \[' CHANGELOG.md; then
-            awk -v section="$section" '
-              !done && /^## \[/ { while ((getline line < section) > 0) print line; done = 1 }
-              { print }
-            ' CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
-          else
-            { cat CHANGELOG.md; printf '\n'; cat "$section"; } > "$RUNNER_TEMP/CHANGELOG.md"
-          fi
-          sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}' "$RUNNER_TEMP/CHANGELOG.md" > CHANGELOG.md
-          git add CHANGELOG.md
-          git commit -m "Update changelog for $TAG"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              exit 0
+          dir="$RUNNER_TEMP/release"
+          apk="$dir/visor-v$VERSION.apk"
+          uploaded=false
+          for v in $PENDING; do
+            if gh release view "v$v" > /dev/null 2>&1; then
+              echo "v$v is already published"
+            elif [[ "$v" == "$VERSION" ]]; then
+              gh release create "v$v" "$apk" --target "$COMMIT" --title "Visor v$v" --notes-file "$dir/v$v.md" --latest
+              uploaded=true
+            else
+              gh release create "v$v" --target "$COMMIT" --title "Visor v$v" --notes-file "$dir/v$v.md" --latest=false
             fi
-            git pull --rebase origin main
           done
-          echo "::error::Could not push the changelog update to main"
-          exit 1
+          if [[ "$BUILD" == true && "$uploaded" == false ]]; then
+            gh release upload "v$VERSION" "$apk" --clobber
+          fi
