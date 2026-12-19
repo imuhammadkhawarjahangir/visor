@@ -6,6 +6,14 @@ plugins {
 
 val releaseKeystoreFile = providers.environmentVariable("VISOR_KEYSTORE_FILE")
 
+val visorVersionName = providers.gradleProperty("visor.versionName").orNull
+    ?: throw GradleException("Set visor.versionName=X.Y.Z in gradle.properties")
+val visorVersionCode = Regex("""(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})""")
+    .matchEntire(visorVersionName)
+    ?.destructured
+    ?.let { (major, minor, patch) -> major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt() }
+    ?: throw GradleException("visor.versionName must be X.Y.Z with each part from 0 to 999, not \"$visorVersionName\"")
+
 android {
     namespace = "ashborne.visor"
     compileSdk {
@@ -22,8 +30,8 @@ android {
         targetSdk {
             version = release(37)
         }
-        versionCode = providers.gradleProperty("visor.versionCode").map(String::toInt).getOrElse(1)
-        versionName = providers.gradleProperty("visor.versionName").getOrElse("0.0.0-dev")
+        versionCode = visorVersionCode
+        versionName = visorVersionName
     }
 
     signingConfigs {

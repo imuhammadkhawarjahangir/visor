@@ -1,10 +1,12 @@
 # Changelog
 
-All notable changes to Visor are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+What changed in each Visor release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as the contributing guide's ["Releases and versions"](CONTRIBUTING.md#releases-and-versions) reads it for Visor.
 
-Every pull request merged into `main` is published as a new release, and the release workflow adds its section to this file. Entries come from the `## Changelog` section of the pull request description, or from the pull request title if there is none. Don't edit this file by hand.
+Every pull request that changes the app is a release. In the pull request, it adds its own section here and sets the same version as `visor.versionName` in `gradle.properties`. When it's merged into `main`, the release workflow publishes that section as a GitHub release with the signed APK. A pull request that changes only docs, tests or CI has no section and no version.
 
-## [0.3.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.3.0) - 2026-12-17
+## Unreleased
+
+## 0.3.0 - 2026-12-17
 
 ### Added
 
@@ -12,20 +14,20 @@ Every pull request merged into `main` is published as a new release, and the rel
 - Navigation between Home, Activity and Settings, with Memory reached from Settings.
 - A demo command on the Home screen that walks through listening, confirming and sending, until the real voice service arrives.
 
-## [0.2.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.2.0) - 2026-12-17
+## 0.2.0 - 2026-12-17
 
 ### Added
 
 - Launcher icon: the Visor mark, a cyan visor with five voice-level bars, on the dark background. Android 13 and later can show it as a themed icon.
 
-## [0.1.1](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.1.1) - 2026-12-17
+## 0.1.1 - 2026-12-17
 
 ### Changed
 
 - The Build & Test check runs on pull requests only. Merges into `main` are linted, tested and built by the release workflow, which also keeps the Gradle cache fresh.
 - A failed release build uploads its lint and test reports, and each release run announces the version it picks.
 
-## [0.1.0](https://github.com/imuhammadkhawarjahangir/visor/releases/tag/v0.1.0) - 2026-12-17
+## 0.1.0 - 2026-12-17
 
 This first release also covers #1 (Set up Android project structure), whose own release didn't run.
 
