@@ -50,7 +50,7 @@ adb shell am start -W -n ashborne.visor/.MainActivity
 
 ## CI and releases
 
-- **`main` is protected** by the "Protect main" repository ruleset: changes need a pull request, the "Build & test" check must pass, and force-pushes and deletion are blocked. Nothing can bypass it, and no workflow pushes to `main`.
+- **`main` is protected** by the "Protect main" repository ruleset: changes need a pull request, the "Build & test" check must pass, and force-pushes and deletion are blocked. No workflow pushes to `main` and none uses a deploy key, so the ruleset needs no bypass: keep its bypass list empty.
 - **`.github/workflows/build.yml`** runs on pull requests only, and a newer push to a pull request cancels its older run. Its job, "Build & test", is the required check.
   - It first checks the version and changelog against the pull request's base branch (see below).
   - Then it runs lint, the unit tests and a debug build, and uploads the debug APK as an artifact.
