@@ -57,17 +57,17 @@ adb shell am start -W -n ashborne.visor/.MainActivity
   - Pushes to `main` don't run it: `release.yml` lints, tests and builds each new version.
   - `setup-gradle` only saves the Gradle cache from `main`, so release builds keep that cache fresh; pull request runs only restore it.
 - **Versions and changelog** (CONTRIBUTING.md, "Releases and versions"): every pull request that changes the app is a release, and carries its own version and changelog section.
-  - **Making it:** set `visor.versionName` in `gradle.properties`, and add `## X.Y.Z - YYYY-MM-DD` right below `## Unreleased` in `CHANGELOG.md`, with entries under `### Added`, `### Changed`, `### Fixed` or `### Removed`. The build derives versionCode as major × 1,000,000 + minor × 1,000 + patch.
+  - **Making it:** set `visor.versionName` in `gradle.properties`, and add `## X.Y.Z - YYYY-MM-DD` right below `## Unreleased` in `CHANGELOG.md`, with at least one `- ` entry under `### Added`, `### Changed`, `### Fixed` or `### Removed`. The build derives versionCode as major × 1,000,000 + minor × 1,000 + patch.
   - **Bumps:** major when updating needs more than installing the APK over the old one, minor for new behaviour, patch for fixes only.
-  - **No release** for a pull request that changes only `docs/`, `.github/`, root Markdown files, `app/src/test/`, `app/src/androidTest/`, `.gitignore`, `.gitattributes` or the version line itself: it has no version and no section.
+  - **No release** for a pull request that changes only `docs/`, `.github/`, root Markdown files, `app/src/test/`, `app/src/androidTest/`, `.gitignore`, `.gitattributes` or the version line itself: it has no version and no section. A moved or renamed file counts at both its old and new path.
   - **Stacked pull requests** take numbers in merge order, each above its base.
   - `## Unreleased` must be empty when a pull request merges.
 - **`.github/workflows/release.yml`** runs on pushes to `main` that change `CHANGELOG.md`, `gradle.properties` or the workflow.
   - It publishes every changelog version that has no GitHub release yet, oldest first, as "Visor vX.Y.Z", with its section as the notes and tagged on the pushed commit.
   - The current version (`visor.versionName`, which must be the newest section) gets `visor-vX.Y.Z.apk`, built after lint and the unit tests and signed, and is marked latest.
-  - An older version with no release (its run failed and nobody re-ran it) is published without an APK, and its notes point to the newer APK.
+  - An older version with no release (its run failed and nobody re-ran it) is published without an APK, tagged on the `main` commit where its version was merged, and its notes point to the newer APK.
   - It never commits. Release runs queue one after another (`queue: max`).
-  - Re-running is safe: published releases are left alone, and a missing APK is uploaded. After a failure, use "Re-run failed jobs". A failed build uploads its lint and test reports as `reports-<sha>`.
+  - Re-running is safe: published releases are left alone (editing a published section doesn't change its notes), and a missing APK is uploaded. After a failure, use "Re-run failed jobs". A failed build uploads its lint and test reports as `reports-<sha>`.
 - **Repository secrets:** `VISOR_KEYSTORE_BASE64`, `VISOR_KEYSTORE_PASSWORD`, `VISOR_KEY_ALIAS` and `VISOR_KEY_PASSWORD` hold the release signing key.
 - `release.yml` runs with secrets, so it builds only commits already on `main`. Don't switch it to `pull_request_target`: GitHub blocks that trigger by default on public repositories (enforced since 2 December 2026).
 

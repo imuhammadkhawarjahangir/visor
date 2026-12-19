@@ -58,6 +58,8 @@ jobs:
           fi
           if [[ "$(head -n 1 <<< "$versions")" != "$version" ]]; then
             fail "The newest section in CHANGELOG.md must be for visor.versionName ($version)"
+          elif [[ -z "$(awk -v heading="## $version - " 'index($0, heading) == 1 { inside = 1; next } inside && /^## / { exit } inside && /^- /' CHANGELOG.md)" ]]; then
+            fail "The $version section in CHANGELOG.md needs at least one '- ' entry"
           fi
 
           base_version=$(git show HEAD^1:gradle.properties | version_field)
@@ -71,7 +73,7 @@ jobs:
           if [[ -n "$dropped" ]]; then
             fail "CHANGELOG.md removes sections the base branch has: $(echo $dropped)"
           fi
-          shipping=$(git diff --name-only HEAD^1 HEAD \
+          shipping=$(git diff --no-renames --name-only HEAD^1 HEAD \
             | grep -vE '^(docs/|\.github/|[^/]+\.md$|app/src/(test|androidTest)/|\.gitignore$|\.gitattributes$|gradle\.properties$)' || true)
           if ! diff -q <(git show HEAD^1:gradle.properties | grep -v '^visor\.versionName=') \
                        <(grep -v '^visor\.versionName=' gradle.properties) > /dev/null; then

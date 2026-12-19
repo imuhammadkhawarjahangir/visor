@@ -57,6 +57,8 @@ In the pull request description, explain what the change does and why, link the 
 - `.gitignore` and `.gitattributes`;
 - the `visor.versionName` line itself.
 
+A file moved or renamed counts at both its old and its new path, so moving app code into the tests still counts as changing the app.
+
 **What a bump means**, from the side of whoever installs the update:
 
 | Bump | When |
@@ -68,20 +70,21 @@ In the pull request description, explain what the change does and why, link the 
 **Making the release**, in the pull request, as part of its change:
 
 1. Set `visor.versionName` in `gradle.properties` to the current version, bumped as above.
-2. In `CHANGELOG.md`, add a section for it right below `## Unreleased`, headed `## X.Y.Z - YYYY-MM-DD` with today's date. Write its entries under `### Added`, `### Changed`, `### Fixed` or `### Removed`, for whoever installs it. An entry that needs anything beyond installing the APK says so.
+2. In `CHANGELOG.md`, add a section for it right below `## Unreleased`, headed `## X.Y.Z - YYYY-MM-DD` with today's date. Write at least one entry, as a `- ` bullet, under `### Added`, `### Changed`, `### Fixed` or `### Removed`, for whoever installs it. An entry that needs anything beyond installing the APK says so.
 3. Commit both with the change. Later pushes to the same pull request edit its section in place.
 
 You can draft entries under `## Unreleased` while you work, but move them into your version's section before the pull request is merged. The "Build & test" check fails in three cases:
 
 - `## Unreleased` has entries;
-- a pull request that changes the app doesn't raise the version, or doesn't add exactly one section for it;
+- a pull request that changes the app doesn't raise the version, or doesn't add exactly one section for it with at least one entry;
 - a pull request that doesn't change the app raises the version or adds a section.
 
 **When another pull request takes the number first** (two open at once, both 0.4.0, and the other merges), merge `main` into your branch, keep `main`'s version and sections, and give yours the next number. Stacked pull requests take numbers in their merge order, each above the one it's based on.
 
 **Publishing** happens when a pull request merges into `main`:
 
-- The release workflow publishes every version in the changelog that has no GitHub release yet, as "Visor X.Y.Z" with its section as the notes.
+- The release workflow publishes every version in the changelog that has no GitHub release yet, as "Visor vX.Y.Z" with its section as the notes.
 - The newest version also gets `visor-vX.Y.Z.apk`, built and signed from the merged commit.
 - If the run fails, run it again from the Actions tab, and it publishes whatever is missing.
-- If nobody does that before the next release, the next run also publishes the missed version, without an APK of its own, since the newer APK includes its changes.
+- If nobody does that before the next release, the next run also publishes the missed version. It's tagged on the commit where that version was merged into `main`, and it has no APK of its own, since the newer APK includes its changes.
+- A published release isn't changed afterwards: correcting a section's text in `CHANGELOG.md` doesn't edit its GitHub release notes.
